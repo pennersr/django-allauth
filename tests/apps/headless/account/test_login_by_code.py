@@ -165,6 +165,27 @@ def test_login_by_code_expired(headless_reverse, user, client, mailoutbox):
     assert resp.status_code == HTTPStatus.CONFLICT
 
 
+def test_login_by_code_user_deleted(
+    headless_reverse, user, client, mailoutbox, get_last_login_code
+):
+    resp = client.post(
+        headless_reverse("headless:account:request_login_code"),
+        data={"email": user.email},
+        content_type="application/json",
+    )
+    assert resp.status_code == HTTPStatus.UNAUTHORIZED
+    code = get_last_login_code()
+
+    user.delete()
+
+    resp = client.post(
+        headless_reverse("headless:account:confirm_login_code"),
+        data={"code": code},
+        content_type="application/json",
+    )
+    assert resp.status_code == HTTPStatus.CONFLICT
+
+
 def test_post_login_code_when_flow_not_pending(
     db,
     client,

@@ -77,6 +77,9 @@ class AbstractCodeVerificationProcess(abc.ABC):
         return self
 
     def is_valid(self) -> bool:
+        if self.state.get("user_id") and not self.user:
+            # The user the code was sent for has been deleted since.
+            return False
         return time.time() - self.state["at"] <= self.timeout
 
     @contextmanager

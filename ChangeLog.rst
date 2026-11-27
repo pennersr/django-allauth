@@ -14,6 +14,9 @@ Fixes
 - socialaccount: An ID token without a ``kid`` or ``alg`` header resulted in a
   server error instead of being rejected as invalid.
 
+- socialaccount: An interrupted session while saving OAuth state now returns
+  a bad request response.
+
 
 65.23.0 (2026-11-25)
 ********************

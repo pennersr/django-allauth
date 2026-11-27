@@ -18,7 +18,7 @@ from allauth.account import app_settings as account_settings
 from allauth.account.adapter import get_adapter as get_account_adapter
 from allauth.account.models import EmailAddress, EmailConfirmation
 from allauth.account.signals import user_signed_up
-from allauth.socialaccount.adapter import get_adapter
+from allauth.socialaccount.adapter import DefaultSocialAccountAdapter, get_adapter
 from allauth.socialaccount.models import SocialAccount, SocialToken
 from allauth.socialaccount.providers.apple.client import jwt_encode
 from allauth.socialaccount.providers.google.provider import GoogleProvider
@@ -232,6 +232,26 @@ class AppInSettingsTests(GoogleTests):
     """
 
     pass
+
+
+def test_login_with_interrupted_session(db, client, settings_with_google_provider):
+    session = client.session
+    session_key = session.session_key
+
+    def generate_state_param(state):
+        # The request loaded the session before generating the OAuth state.
+        session.delete(session_key)
+        return "state-id"
+
+    with patch.object(
+        DefaultSocialAccountAdapter,
+        "generate_state_param",
+        side_effect=generate_state_param,
+    ):
+        response = client.post(reverse("google_login"))
+
+    assert response.status_code == HTTPStatus.BAD_REQUEST
+    assert not session.exists(session_key)
 
 
 def test_login_by_token(db, client, settings_with_google_provider):

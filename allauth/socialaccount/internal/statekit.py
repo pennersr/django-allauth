@@ -3,6 +3,8 @@ from __future__ import annotations
 import time
 from typing import Any
 
+from django.contrib.sessions.backends.base import UpdateError
+from django.contrib.sessions.exceptions import SessionInterrupted
 from django.core.exceptions import PermissionDenied
 from django.http import HttpRequest
 
@@ -63,7 +65,12 @@ def get_states(request: HttpRequest) -> dict[str, StashedState]:
 
 def _save_session(request: HttpRequest) -> None:
     """Persist state changes and reload the session lazily."""
-    request.session.save()
+    try:
+        request.session.save()
+    except UpdateError as exc:
+        raise SessionInterrupted(
+            "The request's session was interrupted while saving OAuth state."
+        ) from exc
     session_key = request.session.session_key
     if session_key is not None:
         request.session = request.session.__class__(session_key)

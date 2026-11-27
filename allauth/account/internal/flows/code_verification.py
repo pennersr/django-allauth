@@ -31,7 +31,7 @@ class AbstractCodeVerificationProcess(abc.ABC):
         if self._user:
             return self._user
         user_id = self.state.get("user_id")
-        if not user_id:
+        if user_id is None:
             return None
         user_id = str_to_user_id(user_id)
         self._user = get_user_model().objects.filter(pk=user_id).first()
@@ -77,7 +77,7 @@ class AbstractCodeVerificationProcess(abc.ABC):
         return self
 
     def is_valid(self) -> bool:
-        if self.state.get("user_id") and not self.user:
+        if self.state.get("user_id") is not None and not self.user:
             # The user the code was sent for has been deleted since.
             return False
         return time.time() - self.state["at"] <= self.timeout

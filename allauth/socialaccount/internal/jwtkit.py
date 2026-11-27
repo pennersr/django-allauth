@@ -54,8 +54,10 @@ def lookup_kid_jwk(keys_data, kid):
 def fetch_key(credential, keys_url, lookup):
     header = jwt.get_unverified_header(credential)
     # {'alg': 'RS256', 'kid': '0ad1fec78504f447bae65bcf5afaedb65eec9e81', 'typ': 'JWT'}
-    kid = header["kid"]
-    alg = header["alg"]
+    kid = header.get("kid")
+    alg = header.get("alg")
+    if not kid or not alg:
+        raise OAuth2Error("Missing 'kid' or 'alg'")
     with get_adapter().get_requests_session() as sess:
         response = sess.get(keys_url)
         response.raise_for_status()

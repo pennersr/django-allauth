@@ -11,7 +11,8 @@
 Fixes
 -----
 
-- ...
+- socialaccount: An ID token without a ``kid`` or ``alg`` header resulted in a
+  server error instead of being rejected as invalid.
 
 
 65.23.0 (2026-11-25)

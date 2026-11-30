@@ -170,6 +170,10 @@ def test_app_logout_redirect_uri(client, oidc_client, logout_url, valid):
     [
         # Exact match.
         (True, "https://rp.client/logout", ["https://rp.client/logout"]),
+        (True, "http://localhost:3000/logout", ["http://localhost:3000/logout"]),
+        (None, "http://localhost:3001/logout", ["http://localhost:3000/logout"]),
+        (None, "http://localhost:3001/logout", ["http://localhost/logout"]),
+        (None, "http://127.0.0.1:3001/logout", ["http://127.0.0.1:3000/logout"]),
         # Matches one of several registered entries.
         (
             True,

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import uuid
 from datetime import timedelta
 from typing import Any
@@ -52,10 +53,22 @@ class OAuthLibRequestValidator(RequestValidator):
     def validate_redirect_uri(
         self, client_id, redirect_uri, request, *args, **kwargs
     ) -> bool:
+        challenge = request.code_challenge
+        # RFC 9700 allows variable localhost ports for native apps.
+        # https://www.rfc-editor.org/rfc/rfc9700.html#section-4.1.3
+        # Require S256 PKCE so an intercepted code still needs the verifier.
+        # https://www.rfc-editor.org/rfc/rfc9700.html#section-2.1.1
+        allow_dynamic_localhost_port = (
+            request.response_type == Client.ResponseType.CODE
+            and request.code_challenge_method == "S256"
+            and isinstance(challenge, str)
+            and re.fullmatch(r"[A-Za-z0-9_-]{43}", challenge) is not None
+        )
         return is_redirect_uri_allowed(
             redirect_uri,
             request.client.get_redirect_uris(),
             request.client.allow_uri_wildcards,
+            allow_dynamic_localhost_port=allow_dynamic_localhost_port,
         )
 
     def validate_response_type(

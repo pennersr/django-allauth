@@ -21,8 +21,66 @@ from pytest_django.asserts import assertTemplateUsed
 from allauth.account.models import EmailAddress
 from allauth.core.context import request_context
 from allauth.idp.oidc.internal.oauthlib import authorization_codes
+from allauth.idp.oidc.internal.oauthlib.request_validator import (
+    OAuthLibRequestValidator,
+)
 from allauth.idp.oidc.models import Token
 from allauth.socialaccount.providers.oauth2.utils import generate_code_challenge
+
+
+@pytest.mark.parametrize("host", ["localhost", "127.0.0.1", "[::1]"])
+@pytest.mark.parametrize("client_type", ["public", "confidential"])
+@pytest.mark.parametrize("registered_port", ["", ":3000"])
+def test_loopback_redirect_uri_port(oidc_client, host, client_type, registered_port):
+    oidc_client.type = client_type
+    registered_uri = f"http://{host}{registered_port}/callback"
+    oidc_client.set_redirect_uris([registered_uri])
+    request = Request("/")
+    request.client = oidc_client
+    if host == "localhost":
+        pkce = generate_code_challenge()
+        request.response_type = "code"
+        request.code_challenge = pkce["code_challenge"].decode("ascii")
+        request.code_challenge_method = pkce["code_challenge_method"]
+    validator = OAuthLibRequestValidator()
+
+    assert validator.validate_redirect_uri(oidc_client.id, registered_uri, request)
+    assert validator.validate_redirect_uri(
+        oidc_client.id, f"http://{host}:3001/callback", request
+    ) is (host != "localhost" or registered_port == "")
+    assert not validator.validate_redirect_uri(
+        oidc_client.id, f"http://{host}:65536/callback", request
+    )
+
+
+@pytest.mark.parametrize(
+    "response_type,challenge_method,challenge",
+    [
+        ("code", None, None),
+        ("code", "S256", None),
+        ("code", "S256", ""),
+        ("code", "S256", "invalid"),
+        ("code", "plain", "a" * 43),
+        ("token", "S256", "a" * 43),
+        ("code token", "S256", "a" * 43),
+    ],
+)
+def test_dynamic_localhost_port_requires_code_with_s256(
+    oidc_client, response_type, challenge_method, challenge
+):
+    registered_uri = "http://localhost/callback"
+    oidc_client.set_redirect_uris([registered_uri])
+    request = Request("/")
+    request.client = oidc_client
+    request.response_type = response_type
+    request.code_challenge_method = challenge_method
+    request.code_challenge = challenge
+    validator = OAuthLibRequestValidator()
+
+    assert validator.validate_redirect_uri(oidc_client.id, registered_uri, request)
+    assert not validator.validate_redirect_uri(
+        oidc_client.id, "http://localhost:3001/callback", request
+    )
 
 
 def test_cancel_authorization(auth_client, oidc_client):
@@ -703,15 +761,23 @@ def test_authorization_post_is_csrf_protected(user):
 
 
 @pytest.mark.parametrize("valid_code_verifier", [False, True])
+@pytest.mark.parametrize("dynamic_localhost_port", [False, True])
 def test_authorization_code_flow_with_pkce(
     auth_client,
     user,
     oidc_client,
     valid_code_verifier,
+    dynamic_localhost_port,
 ):
     oidc_client.type = oidc_client.Type.PUBLIC
+    if dynamic_localhost_port:
+        oidc_client.set_redirect_uris(["http://localhost/callback"])
     oidc_client.save()
-    redirect_uri = oidc_client.get_redirect_uris()[0]
+    redirect_uri = (
+        "http://localhost:3001/callback"
+        if dynamic_localhost_port
+        else oidc_client.get_redirect_uris()[0]
+    )
     scopes = ["openid", "profile", "email"]
     pkce = generate_code_challenge()
     resp = auth_client.get(

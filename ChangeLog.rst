@@ -17,6 +17,11 @@ Fixes
 - socialaccount: An interrupted session while saving OAuth state now returns
   a bad request response.
 
+- IdP: HTTP ``localhost`` redirect URIs registered without a port, including via
+  CIMD, now accept dynamically assigned ports in authorization code flows using
+  S256 PKCE.  Explicitly registered HTTP loopback post-logout redirect URIs now
+  require a matching port.
+
 
 65.23.0 (2026-11-25)
 ********************

@@ -9,11 +9,16 @@ from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 
 import pytest
+from oauthlib.common import Request
 
 from allauth.idp.oidc.adapter import DefaultOIDCAdapter
 from allauth.idp.oidc.internal import cimd
 from allauth.idp.oidc.internal.clientkit import lookup_client
+from allauth.idp.oidc.internal.oauthlib.request_validator import (
+    OAuthLibRequestValidator,
+)
 from allauth.idp.oidc.models import Client
+from allauth.socialaccount.providers.oauth2.utils import generate_code_challenge
 
 
 CIMD_CLIENT_ID = "https://app.example.com/client-metadata"
@@ -129,6 +134,24 @@ def test_validate_client_id(cimd_enabled, db, client_id, error_match):
     else:
         with pytest.raises(ValidationError, match=error_match):
             cimd.validate_client_id(client_id)
+
+
+def test_localhost_redirect_uri_allows_dynamic_port(db):
+    client = _validate_metadata(
+        _metadata_factory(
+            redirect_uris=["http://localhost/callback", "http://127.0.0.1/callback"],
+        )
+    )
+
+    request = Request("/")
+    request.client = client
+    pkce = generate_code_challenge()
+    request.response_type = "code"
+    request.code_challenge = pkce["code_challenge"].decode("ascii")
+    request.code_challenge_method = pkce["code_challenge_method"]
+    assert OAuthLibRequestValidator().validate_redirect_uri(
+        client.id, "http://localhost:3118/callback", request
+    )
 
 
 def test_validate_metadata(db):

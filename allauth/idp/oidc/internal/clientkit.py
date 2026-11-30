@@ -13,10 +13,11 @@ from allauth.idp.oidc.internal import cimd
 from allauth.idp.oidc.models import Client
 
 
-def is_loopback(parsed_uri: ParseResult) -> bool:
-    return parsed_uri.scheme == "http" and parsed_uri.hostname in (
-        "127.0.0.1",
-        "::1",
+def is_loopback(parsed_uri: ParseResult, *, with_localhost: bool) -> bool:
+    # RFC 8252 discourages localhost and recommends loopback IP literals.
+    return parsed_uri.scheme == "http" and (
+        parsed_uri.hostname in ("127.0.0.1", "::1")
+        or (with_localhost and parsed_uri.hostname == "localhost")
     )
 
 
@@ -75,7 +76,12 @@ def _is_scheme_hostname_allowed(
 
 
 def is_parsed_redirect_uri_allowed(
-    parsed_uri: ParseResult, allowed_uri: str, allow_uri_wildcards: bool
+    parsed_uri: ParseResult,
+    allowed_uri: str,
+    allow_uri_wildcards: bool,
+    *,
+    for_authorization: bool,
+    allow_dynamic_localhost_port: bool = False,
 ) -> bool:
     parsed_allowed_uri = urlparse(allowed_uri)
 
@@ -87,9 +93,21 @@ def is_parsed_redirect_uri_allowed(
     if parsed_allowed_uri.path != parsed_uri.path:
         return False
 
-    if not is_loopback(parsed_allowed_uri):
-        if parsed_allowed_uri.port != parsed_uri.port:
-            return False
+    # RFC 8252 permits any port for loopback IP authorization callbacks.
+    # A portless localhost registration can use a dynamic port with PKCE.
+    try:
+        registered_port = parsed_allowed_uri.port
+        requested_port = parsed_uri.port
+    except ValueError:
+        return False
+    if registered_port != requested_port and not (
+        for_authorization
+        and is_loopback(
+            parsed_allowed_uri,
+            with_localhost=allow_dynamic_localhost_port and registered_port is None,
+        )
+    ):
+        return False
 
     if not set(parse_qsl(parsed_allowed_uri.query)).issubset(
         set(parse_qsl(parsed_uri.query))
@@ -100,11 +118,21 @@ def is_parsed_redirect_uri_allowed(
 
 
 def is_redirect_uri_allowed(
-    uri: str, allowed_uris: list[str], allow_uri_wildcards: bool
+    uri: str,
+    allowed_uris: list[str],
+    allow_uri_wildcards: bool,
+    *,
+    allow_dynamic_localhost_port: bool = False,
 ) -> bool:
     parsed_uri = urlparse(uri)
     return any(
-        is_parsed_redirect_uri_allowed(parsed_uri, allowed_uri, allow_uri_wildcards)
+        is_parsed_redirect_uri_allowed(
+            parsed_uri,
+            allowed_uri,
+            allow_uri_wildcards,
+            for_authorization=True,
+            allow_dynamic_localhost_port=allow_dynamic_localhost_port,
+        )
         for allowed_uri in allowed_uris
     )
 
@@ -137,8 +165,14 @@ def is_post_logout_redirect_uri_allowed(
     registered_uris = client.get_post_logout_redirect_uris()
     if registered_uris:
         # Logout redirect URIs were explicitly set, so only accept those.
-        return is_redirect_uri_allowed(
-            post_logout_redirect_uri, registered_uris, client.allow_uri_wildcards
+        return any(
+            is_parsed_redirect_uri_allowed(
+                parsed_uri,
+                registered_uri,
+                client.allow_uri_wildcards,
+                for_authorization=False,
+            )
+            for registered_uri in registered_uris
         )
     # No explicit redirect URIs configured. Let's at least check the netloc
     # against redirect_uris. But, we can only do so for proper http(s) urls,

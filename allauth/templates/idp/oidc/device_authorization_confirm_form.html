@@ -18,6 +18,7 @@
     {% endelement %}
     {% element form method="post" action=authorization_url %}
         {% slot body %}
+            {% csrf_token %}
             {{ form }}
         {% endslot %}
         {% slot actions %}

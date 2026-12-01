@@ -343,7 +343,6 @@ class DeviceCodeView(View):
 device_code = DeviceCodeView.as_view()
 
 
-@method_decorator(csrf_exempt, name="dispatch")
 @method_decorator(login_required, name="dispatch")
 class DeviceAuthorizationView(View):
     def dispatch(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
@@ -360,7 +359,7 @@ class DeviceAuthorizationView(View):
             form = ConfirmCodeForm()
         context = {
             "form": form,
-            "autorization_url": reverse("idp:oidc:device_authorization"),
+            "authorization_url": reverse("idp:oidc:device_authorization"),
         }
         return render(
             request,
@@ -386,7 +385,7 @@ class DeviceAuthorizationView(View):
                 return render(request, template_name, context)
         else:
             form = DeviceAuthorizationForm()
-        context["autorization_url"] = (
+        context["authorization_url"] = (
             reverse("idp:oidc:device_authorization")
             + "?"
             + urlencode({"code": user_code})

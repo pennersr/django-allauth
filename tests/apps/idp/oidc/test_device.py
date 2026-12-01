@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 from http import HTTPStatus
 from unittest.mock import ANY
@@ -8,7 +9,7 @@ from django.utils import timezone
 from django.utils.http import urlencode
 
 import pytest
-from pytest_django.asserts import assertTemplateUsed
+from pytest_django.asserts import assertContains, assertTemplateUsed
 
 from allauth.idp.oidc import app_settings
 from allauth.idp.oidc.internal.oauthlib import device_codes
@@ -133,12 +134,25 @@ def test_device_flow(
     assertTemplateUsed(resp, "idp/oidc/device_authorization_code_form.html")
     assert resp.context["form"].errors == {"code": ["Incorrect code."]}
 
-    resp = auth_client.get(data["verification_uri_complete"])
+    auth_client.handler.enforce_csrf_checks = True
+    confirmation_url = data["verification_uri_complete"]
+    resp = auth_client.get(confirmation_url)
     assert resp.status_code == HTTPStatus.OK
     assertTemplateUsed(resp, "idp/oidc/device_authorization_confirm_form.html")
+    form_action = f'{reverse("idp:oidc:device_authorization")}?code={data["user_code"]}'
+    assertContains(resp, f'action="{form_action}"')
+    csrf_token = re.search(
+        r'name="csrfmiddlewaretoken" value="([^"]+)"', resp.content.decode()
+    )
+    assert csrf_token
+
+    resp = auth_client.post(confirmation_url, {"action": action})
+    assert resp.status_code == HTTPStatus.FORBIDDEN
 
     confirmed = action == "confirm"
-    resp = auth_client.post(data["verification_uri_complete"], {"action": action})
+    resp = auth_client.post(
+        confirmation_url, {"action": action, "csrfmiddlewaretoken": csrf_token[1]}
+    )
     assert resp.status_code == HTTPStatus.OK
     assertTemplateUsed(
         resp,

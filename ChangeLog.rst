@@ -22,6 +22,8 @@ Fixes
   S256 PKCE.  Explicitly registered HTTP loopback post-logout redirect URIs now
   require a matching port.
 
+- IdP: Added missing CSRF protection to the OIDC device confirmation view.
+
 
 65.23.0 (2026-11-25)
 ********************

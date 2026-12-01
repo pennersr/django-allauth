@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import logging
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
@@ -11,6 +12,7 @@ from django.contrib.auth.hashers import check_password, make_password
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare
 from django.utils.translation import gettext_lazy as _
 
 from allauth.idp.oidc.adapter import get_adapter
@@ -324,6 +326,44 @@ class Token(models.Model):
 
     def set_grant_id(self, grant_id: str) -> None:
         self._data_set("grant_id", grant_id)
+
+    def set_user_auth_hash(self) -> None:
+        if self.user and hasattr(self.user, "get_session_auth_hash"):
+            auth_hash = self.user.get_session_auth_hash()
+            self._data_set(
+                "user_auth_hash", hashlib.sha256(auth_hash.encode("utf-8")).hexdigest()
+            )
+
+    def is_valid(self) -> bool:
+        if self.expires_at is not None and self.expires_at <= timezone.now():
+            return False
+        if self.user and not self.user.is_active:
+            return False
+        return self.check_user_auth_hash()
+
+    def check_user_auth_hash(self) -> bool:
+        user_auth_hash = self._data_get("user_auth_hash")
+        if user_auth_hash is None:
+            return True
+        if not isinstance(user_auth_hash, str):
+            return False
+        if not self.user or not hasattr(self.user, "get_session_auth_hash"):
+            return False
+        auth_hash = self.user.get_session_auth_hash()
+        if constant_time_compare(
+            user_auth_hash, hashlib.sha256(auth_hash.encode("utf-8")).hexdigest()
+        ):
+            return True
+        get_fallback_hashes = getattr(self.user, "get_session_auth_fallback_hash", None)
+        if get_fallback_hashes is None:
+            return False
+        return any(
+            constant_time_compare(
+                user_auth_hash,
+                hashlib.sha256(fallback_hash.encode("utf-8")).hexdigest(),
+            )
+            for fallback_hash in get_fallback_hashes()
+        )
 
     def get_redirect_uri(self) -> str | None:
         redirect_uri = self._data_get("redirect_uri")

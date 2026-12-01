@@ -334,3 +334,41 @@ def test_introspect_other_client(
     )
     assert resp.status_code == HTTPStatus.OK
     assert resp.json()["active"] == cross_client_allowed
+
+
+def test_introspect_token_inactive_after_password_change(
+    client, oidc_client, oidc_client_secret, user, authorization_code_factory
+):
+    code = uuid.uuid4().hex
+    authorization_code_factory(oidc_client=oidc_client, user=user, code=code)
+    resp = client.post(
+        reverse("idp:oidc:token"),
+        {
+            "code": code,
+            "grant_type": "authorization_code",
+            "client_id": oidc_client.id,
+            "client_secret": oidc_client_secret,
+            "redirect_uri": oidc_client.get_redirect_uris()[0],
+        },
+    )
+    assert resp.status_code == HTTPStatus.OK
+    tokens = resp.json()
+    for token in (tokens["access_token"], tokens["refresh_token"]):
+        resp = client.post(
+            reverse("idp:oidc:introspect"),
+            data={"token": token},
+            HTTP_AUTHORIZATION=_basic_auth(oidc_client.id, oidc_client_secret),
+        )
+        assert resp.json()["active"] is True
+
+    user.set_password(str(uuid.uuid4()))
+    user.save()
+
+    for token in (tokens["access_token"], tokens["refresh_token"]):
+        resp = client.post(
+            reverse("idp:oidc:introspect"),
+            data={"token": token},
+            HTTP_AUTHORIZATION=_basic_auth(oidc_client.id, oidc_client_secret),
+        )
+        assert resp.status_code == HTTPStatus.OK
+        assert resp.json() == {"active": False}

@@ -1,3 +1,4 @@
+import uuid
 from datetime import timedelta
 from http import HTTPStatus
 from unittest.mock import ANY
@@ -388,3 +389,123 @@ def test_refresh_resource_vs_subresource(
             "error": "invalid_target",
             "error_description": "The requested resource is invalid, missing, unknown, or malformed.",
         }
+
+
+def _issue_tokens(client, oidc_client, oidc_client_secret, user, factory):
+    code = uuid.uuid4().hex
+    factory(oidc_client=oidc_client, user=user, code=code)
+    resp = client.post(
+        reverse("idp:oidc:token"),
+        {
+            "code": code,
+            "grant_type": "authorization_code",
+            "client_id": oidc_client.id,
+            "client_secret": oidc_client_secret,
+            "redirect_uri": oidc_client.get_redirect_uris()[0],
+        },
+    )
+    assert resp.status_code == HTTPStatus.OK
+    return resp.json()
+
+
+def _refresh(client, oidc_client, oidc_client_secret, refresh_token):
+    return client.post(
+        reverse("idp:oidc:token"),
+        {
+            "refresh_token": refresh_token,
+            "grant_type": "refresh_token",
+            "client_id": oidc_client.id,
+            "client_secret": oidc_client_secret,
+        },
+    )
+
+
+def _userinfo(client, access_token):
+    return client.get(
+        reverse("idp:oidc:userinfo"), HTTP_AUTHORIZATION=f"Bearer {access_token}"
+    )
+
+
+@pytest.mark.parametrize("rotate_refresh_token", [False, True])
+def test_tokens_rejected_after_password_change(
+    db,
+    client,
+    oidc_client,
+    oidc_client_secret,
+    user,
+    authorization_code_factory,
+    access_token_format,
+    settings,
+    rotate_refresh_token,
+):
+    settings.IDP_OIDC_ROTATE_REFRESH_TOKEN = rotate_refresh_token
+    tokens = _issue_tokens(
+        client, oidc_client, oidc_client_secret, user, authorization_code_factory
+    )
+    assert _userinfo(client, tokens["access_token"]).status_code == HTTPStatus.OK
+    resp = _refresh(client, oidc_client, oidc_client_secret, tokens["refresh_token"])
+    assert resp.status_code == HTTPStatus.OK
+    tokens = resp.json()
+    assert _userinfo(client, tokens["access_token"]).status_code == HTTPStatus.OK
+
+    user.set_password(str(uuid.uuid4()))
+    user.save()
+
+    resp = _userinfo(client, tokens["access_token"])
+    assert resp.status_code == HTTPStatus.UNAUTHORIZED
+    resp = _refresh(client, oidc_client, oidc_client_secret, tokens["refresh_token"])
+    assert resp.status_code == HTTPStatus.BAD_REQUEST
+    assert resp.json() == {"error": "invalid_grant"}
+
+
+def test_authorization_code_rejected_after_password_change(
+    db,
+    client,
+    oidc_client,
+    oidc_client_secret,
+    user,
+    authorization_code_factory,
+):
+    code = uuid.uuid4().hex
+    authorization_code_factory(oidc_client=oidc_client, user=user, code=code)
+    user.set_password(str(uuid.uuid4()))
+    user.save()
+    resp = client.post(
+        reverse("idp:oidc:token"),
+        {
+            "code": code,
+            "grant_type": "authorization_code",
+            "client_id": oidc_client.id,
+            "client_secret": oidc_client_secret,
+            "redirect_uri": oidc_client.get_redirect_uris()[0],
+        },
+    )
+    assert resp.status_code == HTTPStatus.BAD_REQUEST
+    assert resp.json() == {"error": "invalid_grant"}
+
+
+@pytest.mark.parametrize("use_fallback", [False, True])
+def test_tokens_after_secret_key_rotation(
+    db,
+    client,
+    oidc_client,
+    oidc_client_secret,
+    user,
+    authorization_code_factory,
+    settings,
+    use_fallback,
+):
+    tokens = _issue_tokens(
+        client, oidc_client, oidc_client_secret, user, authorization_code_factory
+    )
+    settings.SECRET_KEY_FALLBACKS = [settings.SECRET_KEY] if use_fallback else []
+    settings.SECRET_KEY = "a-new-secret-key-" + uuid.uuid4().hex
+    userinfo = _userinfo(client, tokens["access_token"])
+    refresh = _refresh(client, oidc_client, oidc_client_secret, tokens["refresh_token"])
+    if use_fallback:
+        assert userinfo.status_code == HTTPStatus.OK
+        assert refresh.status_code == HTTPStatus.OK
+    else:
+        assert userinfo.status_code == HTTPStatus.UNAUTHORIZED
+        assert refresh.status_code == HTTPStatus.BAD_REQUEST
+        assert refresh.json() == {"error": "invalid_grant"}

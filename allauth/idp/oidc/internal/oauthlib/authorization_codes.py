@@ -99,6 +99,7 @@ def create(
         + timedelta(seconds=app_settings.AUTHORIZATION_CODE_EXPIRES_IN),
     )
     token.set_value(code["code"])
+    token.set_user_auth_hash()
     token.set_scopes(request.scopes)
     token.set_grant_id(grant_id)
     token.set_redirect_uri(request.redirect_uri)
@@ -172,6 +173,8 @@ def validate(client_id: str, code: str, request: Request) -> bool:
     ctx.code_tokens[(client_id, code)] = code_token
     user = code_token.user
     if not user:
+        return False
+    if not code_token.check_user_auth_hash():
         return False
     grant_id = code_token.get_grant_id()
     if grant_id is None:

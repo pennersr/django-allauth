@@ -24,6 +24,11 @@ Fixes
 
 - IdP: Added missing CSRF protection to the OIDC device confirmation view.
 
+- IdP: The IdP now rejects newly issued authorization codes, access tokens,
+  and refresh tokens after the user's password is changed or reset.
+  Resource servers that validate JWT access tokens locally can still accept
+  those tokens until they expire.
+
 
 65.23.0 (2026-11-25)
 ********************

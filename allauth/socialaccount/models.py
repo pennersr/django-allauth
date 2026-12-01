@@ -6,8 +6,8 @@ from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.sites.shortcuts import get_current_site
-from django.core.exceptions import ImproperlyConfigured
-from django.db import models
+from django.core.exceptions import ImproperlyConfigured, PermissionDenied
+from django.db import DatabaseError, models, router, transaction
 from django.http import HttpRequest
 from django.utils.translation import gettext_lazy as _
 
@@ -345,18 +345,28 @@ class SocialLogin:
             a = SocialAccount.objects.get(
                 provider=self.account.provider, uid=self.account.uid
             )
-            # Update account
-            a.extra_data = self.account.extra_data
-            self.account = a
-            self.user = self.account.user
-            a.save()
-            signals.social_account_updated.send(
-                sender=SocialLogin, request=context.request, sociallogin=self
-            )
-            self._store_token()
-            return True
         except SocialAccount.DoesNotExist:
             return False
+
+        a.extra_data = self.account.extra_data
+        self.account = a
+        self.user = a.user
+        using = router.db_for_write(SocialAccount, instance=a)
+        try:
+            # Corner case! Restrict the save to an UPDATE so a concurrent
+            # disconnect stays deleted.
+            with transaction.atomic(using=using):
+                a.save(update_fields=["extra_data", "last_login"], using=using)
+        except DatabaseError as exc:
+            if SocialAccount.objects.using(using).filter(pk=a.pk).exists():
+                raise
+            raise PermissionDenied from exc
+
+        signals.social_account_updated.send(
+            sender=SocialLogin, request=context.request, sociallogin=self
+        )
+        self._store_token()
+        return True
 
     def _store_token(self) -> None:
         # Update token

@@ -22,12 +22,17 @@ Fixes
   S256 PKCE.  Explicitly registered HTTP loopback post-logout redirect URIs now
   require a matching port.
 
+
+Security notice
+---------------
+
 - IdP: Added missing CSRF protection to the OIDC device confirmation view.
+  Thanks to Dickson Wu for reporting.
 
 - IdP: The IdP now rejects newly issued authorization codes, access tokens,
   and refresh tokens after the user's password is changed or reset.
   Resource servers that validate JWT access tokens locally can still accept
-  those tokens until they expire.
+  those tokens until they expire. Thanks to Dickson Wu for reporting.
 
 
 65.23.0 (2026-11-25)

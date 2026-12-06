@@ -254,6 +254,18 @@ def test_add_key(
         ).exists()
 
 
+def test_add_key_handles_registration_parse_error(auth_client, reauthentication_bypass):
+    url = reverse("mfa_add_webauthn")
+    with reauthentication_bypass():
+        auth_client.get(url)
+        resp = auth_client.post(url, data={"credential": '{"id": "YQ", "rawId": "Yg"}'})
+
+    assert resp.status_code == HTTPStatus.OK
+    assert resp.context["form"].errors == {
+        "__all__": [get_adapter().error_messages["incorrect_code"]]
+    }
+
+
 def test_add_passwordless_key_requires_user_verification(
     auth_client,
     user,

@@ -66,7 +66,7 @@ def get_server() -> Fido2Server:
 def parse_registration_response(response: Any) -> RegistrationResponse:
     try:
         return RegistrationResponse.from_dict(response)
-    except TypeError:
+    except (TypeError, ValueError):
         raise get_adapter().validation_error("incorrect_code")
 
 

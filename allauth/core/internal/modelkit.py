@@ -1,16 +1,42 @@
 import base64
 import json
+from collections.abc import Iterable
 
 from django.core.exceptions import FieldDoesNotExist, ImproperlyConfigured
 from django.core.files.base import ContentFile
 from django.core.serializers.json import DjangoJSONEncoder
-from django.db.models import FileField
+from django.db import DatabaseError, router, transaction
+from django.db.models import FileField, Model
 from django.db.models.fields import BinaryField, DateField, DateTimeField, TimeField
 from django.utils import dateparse
 from django.utils.encoding import force_bytes, force_str
 
 
 SERIALIZED_DB_FIELD_PREFIX = "_db_"
+
+
+def safe_save(
+    instance: Model,
+    *,
+    update_fields: Iterable[str],
+    exception: type[Exception] | None = None,
+) -> None:
+    """
+    Update an existing row. If concurrently deleted, raise exception or
+    model.DoesNotExist.
+    """
+    model = type(instance)
+    using = router.db_for_write(model, instance=instance)
+    try:
+        with transaction.atomic(using=using):
+            instance.save(using=using, update_fields=tuple(update_fields))
+    except DatabaseError as exc:
+        if model._base_manager.using(using).filter(pk=instance.pk).exists():
+            raise
+        if exception is None:
+            # Django adds DoesNotExist to concrete model classes.
+            exception = model.DoesNotExist  # type: ignore[attr-defined]
+        raise exception from exc
 
 
 def serialize_instance(instance) -> dict:

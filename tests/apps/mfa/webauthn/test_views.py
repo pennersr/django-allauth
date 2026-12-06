@@ -1,9 +1,11 @@
 from http import HTTPStatus
-from unittest.mock import ANY
+from unittest.mock import ANY, Mock
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ImproperlyConfigured
+from django.db.models.signals import post_save
+from django.http import Http404
 from django.urls import reverse
 
 import pytest
@@ -13,6 +15,7 @@ from allauth.account.authentication import get_authentication_records
 from allauth.mfa import app_settings as mfa_app_settings
 from allauth.mfa.adapter import get_adapter
 from allauth.mfa.models import Authenticator
+from allauth.mfa.webauthn.internal import flows
 
 
 def test_passkey_login(client, passkey, webauthn_authentication_bypass):
@@ -173,14 +176,34 @@ def test_rename_key(auth_client, passkey, reauthentication_bypass):
     with reauthentication_bypass():
         resp = auth_client.get(reverse("mfa_edit_webauthn", kwargs={"pk": passkey.pk}))
         assertTemplateUsed(resp, "mfa/webauthn/edit_form.html")
-        resp = auth_client.post(
-            reverse("mfa_edit_webauthn", kwargs={"pk": passkey.pk}),
-            data={"name": "Renamed"},
-        )
+        receiver = Mock()
+        post_save.connect(receiver, sender=Authenticator)
+        try:
+            resp = auth_client.post(
+                reverse("mfa_edit_webauthn", kwargs={"pk": passkey.pk}),
+                data={"name": "Renamed"},
+            )
+        finally:
+            post_save.disconnect(receiver, sender=Authenticator)
+        receiver.assert_called_once()
+        assert receiver.call_args.kwargs["instance"] == passkey
+        assert receiver.call_args.kwargs["update_fields"] == {"data"}
         assert resp["location"] == reverse("mfa_list_webauthn")
         passkey.refresh_from_db()
         assert passkey.data["name"] == "Renamed"
         assert str(passkey) == "Renamed"
+
+
+def test_rename_deleted_key(rf, passkey, reauthentication_bypass):
+    request = rf.post("/")
+    request.user = passkey.user
+    authenticators = Authenticator.objects.filter(pk=passkey.pk)
+    authenticators.delete()
+
+    with reauthentication_bypass(), pytest.raises(Http404):
+        flows.rename_authenticator(request, passkey, "Renamed")
+
+    assert not authenticators.exists()
 
 
 def test_remove_key(auth_client, passkey, reauthentication_bypass):

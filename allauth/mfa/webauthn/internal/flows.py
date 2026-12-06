@@ -4,7 +4,7 @@ from collections.abc import Iterable
 
 from django.contrib import messages
 from django.contrib.auth.base_user import AbstractBaseUser
-from django.http import HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse
 
 from allauth.account.adapter import get_adapter as get_account_adapter
 from allauth.account.internal import flows
@@ -14,6 +14,7 @@ from allauth.account.internal.flows.reauthentication import (
 )
 from allauth.account.models import Login
 from allauth.core.internal.httpkit import authenticated_user
+from allauth.core.internal.modelkit import safe_save
 from allauth.mfa import signals
 from allauth.mfa.base.internal.flows import delete_and_cleanup, post_authentication
 from allauth.mfa.models import Authenticator
@@ -130,4 +131,4 @@ def rename_authenticator(
     raise_if_reauthentication_required(request, app="allauth.mfa")
     wrapper = authenticator.wrap()
     wrapper.name = name
-    authenticator.save()
+    safe_save(authenticator, update_fields=["data"], exception=Http404)

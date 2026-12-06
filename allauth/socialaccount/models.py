@@ -7,7 +7,7 @@ from django.contrib.auth import authenticate, get_user_model
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.sites.shortcuts import get_current_site
 from django.core.exceptions import ImproperlyConfigured, PermissionDenied
-from django.db import DatabaseError, models, router, transaction
+from django.db import models
 from django.http import HttpRequest
 from django.utils.translation import gettext_lazy as _
 
@@ -17,6 +17,7 @@ from allauth.account.adapter import get_adapter as get_account_adapter
 from allauth.account.models import EmailAddress
 from allauth.account.utils import setup_user_email
 from allauth.core import context
+from allauth.core.internal.modelkit import safe_save
 from allauth.socialaccount import app_settings, providers, signals
 from allauth.socialaccount.adapter import get_adapter
 
@@ -351,16 +352,9 @@ class SocialLogin:
         a.extra_data = self.account.extra_data
         self.account = a
         self.user = a.user
-        using = router.db_for_write(SocialAccount, instance=a)
-        try:
-            # Corner case! Restrict the save to an UPDATE so a concurrent
-            # disconnect stays deleted.
-            with transaction.atomic(using=using):
-                a.save(update_fields=["extra_data", "last_login"], using=using)
-        except DatabaseError as exc:
-            if SocialAccount.objects.using(using).filter(pk=a.pk).exists():
-                raise
-            raise PermissionDenied from exc
+        safe_save(
+            a, update_fields=["extra_data", "last_login"], exception=PermissionDenied
+        )
 
         signals.social_account_updated.send(
             sender=SocialLogin, request=context.request, sociallogin=self

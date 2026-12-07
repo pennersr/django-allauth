@@ -635,7 +635,12 @@ class AppSettings:
         Controls the format of the password reset code.
         """
         return self._setting(
-            "PASSWORD_RESET_BY_CODE_CODE_FORMAT", allauth_settings.USER_CODE_FORMAT
+            "PASSWORD_RESET_BY_CODE_FORMAT",
+            # The setting was accidentally referred to by double CODE_CODE, so
+            # this is to keep backwards compatibility with that error.
+            self._setting(
+                "PASSWORD_RESET_BY_CODE_CODE_FORMAT", allauth_settings.USER_CODE_FORMAT
+            ),
         )
 
     @property

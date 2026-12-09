@@ -227,6 +227,7 @@ class EmailConfirmationHMAC(EmailConfirmationMixin):
 
 class _SerializedLogin(TypedDict):
     user_pk: str | None
+    user_auth_hash: str | None
     email_verification: app_settings.EmailVerificationMethod
     signup: bool
     redirect_url: str | None
@@ -285,6 +286,7 @@ class Login:
         self.initiated_at = initiated_at if initiated_at else time.time()
 
     def serialize(self) -> _SerializedLogin:
+        from allauth.account.internal.userkit import get_user_auth_hash
         from allauth.account.utils import user_pk_to_url_str
 
         # :-( Knowledge of the `socialaccount` is entering the `account` app.
@@ -297,6 +299,7 @@ class Login:
 
         data: _SerializedLogin = {
             "user_pk": user_pk_to_url_str(self.user) if self.user else None,
+            "user_auth_hash": get_user_auth_hash(self.user),
             "email_verification": self.email_verification,
             "signup": self.signup,
             "redirect_url": self.redirect_url,

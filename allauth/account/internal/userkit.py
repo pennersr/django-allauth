@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import unicodedata
 from collections.abc import Callable
 
@@ -181,3 +182,9 @@ def filter_users_by_email(
     if is_active is not None:
         users = [u for u in set(users) if u.is_active == is_active]
     return list(set(users))
+
+
+def get_user_auth_hash(user: AbstractBaseUser | None) -> str | None:
+    if user is None or not hasattr(user, "get_session_auth_hash"):
+        return None
+    return hashlib.sha256(user.get_session_auth_hash().encode()).hexdigest()

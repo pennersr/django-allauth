@@ -15,6 +15,7 @@ from django.utils import timezone
 from django.utils.crypto import constant_time_compare
 from django.utils.translation import gettext_lazy as _
 
+from allauth.account.internal.userkit import get_user_auth_hash
 from allauth.idp.oidc.adapter import get_adapter
 
 
@@ -328,11 +329,9 @@ class Token(models.Model):
         self._data_set("grant_id", grant_id)
 
     def set_user_auth_hash(self) -> None:
-        if self.user and hasattr(self.user, "get_session_auth_hash"):
-            auth_hash = self.user.get_session_auth_hash()
-            self._data_set(
-                "user_auth_hash", hashlib.sha256(auth_hash.encode("utf-8")).hexdigest()
-            )
+        auth_hash = get_user_auth_hash(self.user)
+        if auth_hash is not None:
+            self._data_set("user_auth_hash", auth_hash)
 
     def is_valid(self) -> bool:
         if self.expires_at is not None and self.expires_at <= timezone.now():
@@ -347,12 +346,10 @@ class Token(models.Model):
             return True
         if not isinstance(user_auth_hash, str):
             return False
-        if not self.user or not hasattr(self.user, "get_session_auth_hash"):
+        auth_hash = get_user_auth_hash(self.user)
+        if auth_hash is None:
             return False
-        auth_hash = self.user.get_session_auth_hash()
-        if constant_time_compare(
-            user_auth_hash, hashlib.sha256(auth_hash.encode("utf-8")).hexdigest()
-        ):
+        if constant_time_compare(user_auth_hash, auth_hash):
             return True
         get_fallback_hashes = getattr(self.user, "get_session_auth_fallback_hash", None)
         if get_fallback_hashes is None:

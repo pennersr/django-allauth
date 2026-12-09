@@ -7,6 +7,7 @@ from django.urls import reverse
 
 from allauth.account import app_settings
 from allauth.account.internal.flows.login import clear_authentication_records
+from allauth.account.internal.userkit import get_user_auth_hash
 from allauth.account.models import Login
 from allauth.account.stages import LoginStage, LoginStageController
 
@@ -54,7 +55,10 @@ def unstash_login(request: HttpRequest, peek: bool = False) -> Login | None:
         except ValueError:
             pass
         else:
-            if time.time() - login.initiated_at > app_settings.LOGIN_TIMEOUT:
+            if (
+                time.time() - login.initiated_at > app_settings.LOGIN_TIMEOUT
+                or data.get("user_auth_hash") != get_user_auth_hash(login.user)
+            ):
                 login = None
                 clear_login(request)
             else:

@@ -383,6 +383,26 @@ def test_activate_totp_normalizes_code(
     ).exists()
 
 
+def test_totp_stage_invalidated_after_password_change(
+    client, user_with_totp, user_password
+):
+    authenticate_url = reverse("mfa_authenticate")
+    resp = client.post(
+        reverse("account_login"),
+        {"login": user_with_totp.username, "password": user_password},
+    )
+    assert resp.status_code == HTTPStatus.FOUND
+    assert resp["location"] == authenticate_url
+    assert client.get(authenticate_url).status_code == HTTPStatus.OK
+
+    user_with_totp.set_password("a-different-password")
+    user_with_totp.save(update_fields=["password"])
+
+    resp = client.get(authenticate_url)
+    assert resp.status_code == HTTPStatus.FOUND
+    assert resp["location"] == reverse("account_login")
+
+
 def test_totp_stage_expires(client, user_with_totp, user_password):
     resp = client.post(
         reverse("account_login"),

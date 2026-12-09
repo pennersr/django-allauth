@@ -14,11 +14,14 @@ def prbc_settings(settings_impacting_urls):
         yield
 
 
-def test_validating_codes_by_get_is_limited(client, user, headless_reverse):
+@pytest.mark.parametrize("known_email", [True, False])
+def test_validating_codes_by_get_is_limited(
+    client, user, headless_reverse, known_email
+):
     resp = client.post(
         headless_reverse("headless:account:request_password_reset"),
         data={
-            "email": user.email,
+            "email": user.email if known_email else "unknown@example.com",
         },
         content_type="application/json",
     )
@@ -33,6 +36,8 @@ def test_validating_codes_by_get_is_limited(client, user, headless_reverse):
         else:
             expected_status = HTTPStatus.CONFLICT
         assert resp.status_code == expected_status
+        if expected_status == HTTPStatus.BAD_REQUEST:
+            assert resp.json()["errors"][0]["code"] == "incorrect_code"
 
 
 def test_validating_codes_by_get_limitation_carriers_over_to_post(

@@ -373,13 +373,15 @@ class ResetPasswordView(APIView):
 
     def get(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
         key = request.headers.get("X-Password-Reset-Key", "")
-        if self.process and self.process.user:
+        if self.process:
             input = ResetPasswordKeyInput({"key": key}, code=self.process.code)
             if not input.is_valid():
                 self.process.record_invalid_attempt()
                 return ErrorResponse(request, input=input)
+            user = self.process.user
+            assert user is not None  # nosec
             self.process.confirm_code()
-            return response.PasswordResetKeyResponse(request, self.process.user)
+            return response.PasswordResetKeyResponse(request, user)
         else:
             input = ResetPasswordKeyInput({"key": key})
             if not input.is_valid():

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 from urllib.parse import urlparse
 
 from django.core.cache import cache
@@ -80,7 +82,9 @@ def build_sp_config(request: HttpRequest, provider_config, org) -> dict:
 def fetch_metadata_url_config(idp_config):
     metadata_url = idp_config["metadata_url"]
     entity_id = idp_config["entity_id"]
-    cache_key = f"saml.metadata.{metadata_url}.{entity_id}"
+    cache_key_data = json.dumps([metadata_url, entity_id], ensure_ascii=False)
+    digest = hashlib.sha256(cache_key_data.encode()).hexdigest()
+    cache_key = f"saml.metadata.{digest}"
     saml_config = cache.get(cache_key)
     if saml_config is None:
         saml_config = OneLogin_Saml2_IdPMetadataParser.parse_remote(

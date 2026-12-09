@@ -8,6 +8,7 @@ from fido2.utils import websafe_encode
 
 from allauth.account import app_settings
 from allauth.headless.constants import Flow
+from allauth.headless.mfa.inputs import AddWebAuthnInput
 from allauth.mfa.adapter import get_adapter
 from allauth.mfa.models import Authenticator
 
@@ -198,6 +199,13 @@ def test_reauthentication_method_disabled(
     assert resp.status_code == HTTPStatus.FORBIDDEN
     assert resp["content-type"] == "application/json"
     assert resp.json()["status"] == HTTPStatus.FORBIDDEN
+
+
+@pytest.mark.parametrize("credential", [0, False], ids=["zero", "false"])
+def test_add_webauthn_input_rejects_non_object_credential(user, credential):
+    registration = AddWebAuthnInput(user=user, data={"credential": credential})
+
+    assert not registration.is_valid()
 
 
 def test_update_authenticator(

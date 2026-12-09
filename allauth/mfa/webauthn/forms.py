@@ -43,7 +43,7 @@ class _BaseAddWebAuthnForm(forms.Form):
     def clean(self) -> dict:
         cleaned_data = super().clean() or {}
         credential = cleaned_data.get("credential")
-        if credential:
+        if credential is not None:
             # Explicitly parse JSON payload -- otherwise, register_complete()
             # crashes with some random TypeError and we don't want to do
             # Pokemon-style exception handling.

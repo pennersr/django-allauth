@@ -215,6 +215,9 @@ class CompletePasswordResetView(
             )
         )
         if not self._process:
+            get_adapter(request).add_message(
+                request, messages.ERROR, "account/messages/process_expired.txt"
+            )
             return HttpResponseRedirect(
                 self.passthrough_next_url(reverse("account_reset_password"))
             )
@@ -265,6 +268,9 @@ class ConfirmPasswordResetCodeView(NextRedirectMixin, FormView):
             )
         )
         if not self._process:
+            get_adapter(request).add_message(
+                request, messages.ERROR, "account/messages/process_expired.txt"
+            )
             return HttpResponseRedirect(reverse("account_login"))
         if self._process.state.get("code_confirmed"):
             return HttpResponseRedirect(reverse("account_complete_password_reset"))

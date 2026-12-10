@@ -1,0 +1,2 @@
+{% load i18n %}
+{% trans "This step has expired. Please start again." %}

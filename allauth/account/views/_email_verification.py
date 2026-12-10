@@ -172,6 +172,9 @@ class ConfirmEmailVerificationCodeView(NextRedirectMixin, FormView):
                 and not verification_is_fake
             )
         ):
+            get_adapter(request).add_message(
+                request, messages.ERROR, "account/messages/process_expired.txt"
+            )
             return HttpResponseRedirect(
                 reverse(
                     "account_login" if request.user.is_anonymous else "account_email"

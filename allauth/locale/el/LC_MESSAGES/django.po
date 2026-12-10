@@ -1213,6 +1213,10 @@ msgstr "Το συνθηματικό τροποποιήθηκε επιτυχώς.
 msgid "Password successfully set."
 msgstr "Συνθηματικό ορίστηκε επιτυχώς."
 
+#: templates/account/messages/process_expired.txt:2
+msgid "This step has expired. Please start again."
+msgstr "Αυτό το βήμα έχει λήξει. Παρακαλούμε ξεκινήστε ξανά."
+
 #: templates/account/messages/phone_verification_sent.txt:2
 #, python-format
 msgid "A verification code has been sent to %(phone)s."

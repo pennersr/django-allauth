@@ -1182,6 +1182,10 @@ msgstr "Heslo bylo úspěšně změněno."
 msgid "Password successfully set."
 msgstr "Heslo bylo úspěšně nastaveno."
 
+#: templates/account/messages/process_expired.txt:2
+msgid "This step has expired. Please start again."
+msgstr "Platnost tohoto kroku vypršela. Začněte prosím znovu."
+
 #: templates/account/messages/phone_verification_sent.txt:2
 #, python-format
 msgid "A verification code has been sent to %(phone)s."

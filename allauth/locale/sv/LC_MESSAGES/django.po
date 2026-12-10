@@ -1179,6 +1179,10 @@ msgstr "Lösenordet ändrat."
 msgid "Password successfully set."
 msgstr "Lösenord skapat."
 
+#: templates/account/messages/process_expired.txt:2
+msgid "This step has expired. Please start again."
+msgstr "Tiden för det här steget har gått ut. Börja om."
+
 #: templates/account/messages/phone_verification_sent.txt:2
 #, python-format
 msgid "A verification code has been sent to %(phone)s."

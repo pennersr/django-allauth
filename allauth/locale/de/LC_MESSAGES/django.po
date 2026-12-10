@@ -1200,6 +1200,10 @@ msgstr "Das Passwort wurde geändert."
 msgid "Password successfully set."
 msgstr "Das Passwort wurde erfolgreich gesetzt."
 
+#: templates/account/messages/process_expired.txt:2
+msgid "This step has expired. Please start again."
+msgstr "Dieser Schritt ist abgelaufen. Bitte beginnen Sie von vorn."
+
 #: templates/account/messages/phone_verification_sent.txt:2
 #, python-format
 msgid "A verification code has been sent to %(phone)s."

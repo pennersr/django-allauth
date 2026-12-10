@@ -82,6 +82,7 @@ def test_timeout_restarts_after_code_confirmation(
     settings,
     reset_at,
     password_reset,
+    messagesoutbox,
 ):
     settings.ACCOUNT_PASSWORD_RESET_BY_CODE_TIMEOUT = 10
     new_password = password_factory()
@@ -109,6 +110,11 @@ def test_timeout_restarts_after_code_confirmation(
         else "account_reset_password"
     )
     assert resp["location"] == reverse(expected_url)
+    if not password_reset:
+        assert (
+            messagesoutbox[-1]["message_template"]
+            == "account/messages/process_expired.txt"
+        )
     user.refresh_from_db()
     assert user.check_password(new_password) is password_reset
 

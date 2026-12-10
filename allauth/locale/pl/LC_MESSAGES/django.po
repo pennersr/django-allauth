@@ -1189,6 +1189,10 @@ msgstr "Hasło zostało zmienione."
 msgid "Password successfully set."
 msgstr "Hasło zostało ustawione."
 
+#: templates/account/messages/process_expired.txt:2
+msgid "This step has expired. Please start again."
+msgstr "Czas na wykonanie tego kroku upłynął. Zacznij od nowa."
+
 #: templates/account/messages/phone_verification_sent.txt:2
 #, python-format
 msgid "A verification code has been sent to %(phone)s."

@@ -1188,6 +1188,10 @@ msgstr "Slaptažodis sėkmingai pakeistas."
 msgid "Password successfully set."
 msgstr "Slaptažodis pakeistas sėkmingai."
 
+#: templates/account/messages/process_expired.txt:2
+msgid "This step has expired. Please start again."
+msgstr "Baigėsi šio veiksmo galiojimo laikas. Pradėkite iš naujo."
+
 #: templates/account/messages/phone_verification_sent.txt:2
 #, python-format
 msgid "A verification code has been sent to %(phone)s."

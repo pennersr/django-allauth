@@ -1207,6 +1207,10 @@ msgstr "Mot de passe modifié avec succès."
 msgid "Password successfully set."
 msgstr "Mot de passe défini avec succès."
 
+#: templates/account/messages/process_expired.txt:2
+msgid "This step has expired. Please start again."
+msgstr "Cette étape a expiré. Veuillez recommencer."
+
 #: templates/account/messages/phone_verification_sent.txt:2
 #, python-format
 msgid "A verification code has been sent to %(phone)s."

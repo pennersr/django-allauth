@@ -1199,6 +1199,10 @@ msgstr "Senha alterada com sucesso."
 msgid "Password successfully set."
 msgstr "Senha definida com sucesso."
 
+#: templates/account/messages/process_expired.txt:2
+msgid "This step has expired. Please start again."
+msgstr "Esta etapa expirou. Por favor, comece de novo."
+
 #: templates/account/messages/phone_verification_sent.txt:2
 #, python-format
 msgid "A verification code has been sent to %(phone)s."

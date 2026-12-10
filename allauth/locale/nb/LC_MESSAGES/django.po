@@ -1183,6 +1183,10 @@ msgstr "Passordet er endret."
 msgid "Password successfully set."
 msgstr "Passordet er satt."
 
+#: templates/account/messages/process_expired.txt:2
+msgid "This step has expired. Please start again."
+msgstr "Tiden for dette trinnet har gått ut. Start på nytt."
+
 #: templates/account/messages/phone_verification_sent.txt:2
 #, python-format
 msgid "A verification code has been sent to %(phone)s."

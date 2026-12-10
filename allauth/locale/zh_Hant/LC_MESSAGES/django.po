@@ -1151,6 +1151,10 @@ msgstr "密碼修改完成。"
 msgid "Password successfully set."
 msgstr "密碼設定完成。"
 
+#: templates/account/messages/process_expired.txt:2
+msgid "This step has expired. Please start again."
+msgstr "此步驟已逾期，請重新開始。"
+
 #: templates/account/messages/phone_verification_sent.txt:2
 #, python-format
 msgid "A verification code has been sent to %(phone)s."

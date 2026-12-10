@@ -1169,6 +1169,10 @@ msgstr "비밀번호가 성공적으로 변경되었습니다."
 msgid "Password successfully set."
 msgstr "비밀번호가 성공적으로 설정되었습니다."
 
+#: templates/account/messages/process_expired.txt:2
+msgid "This step has expired. Please start again."
+msgstr "이 단계의 유효 시간이 지났습니다. 처음부터 다시 시작해 주세요."
+
 #: templates/account/messages/phone_verification_sent.txt:2
 #, python-format
 msgid "A verification code has been sent to %(phone)s."

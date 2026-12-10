@@ -1183,6 +1183,10 @@ msgstr "Parole veiksmīgi nomainīta."
 msgid "Password successfully set."
 msgstr "Parole veiksmīgi uzstādīta."
 
+#: templates/account/messages/process_expired.txt:2
+msgid "This step has expired. Please start again."
+msgstr "Šīs darbības derīguma termiņš ir beidzies. Lūdzu, sāciet no jauna."
+
 #: templates/account/messages/phone_verification_sent.txt:2
 #, python-format
 msgid "A verification code has been sent to %(phone)s."

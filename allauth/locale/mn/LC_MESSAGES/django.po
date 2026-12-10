@@ -1176,6 +1176,10 @@ msgstr "Нууц үг амжилттай өөрчлөгдлөө."
 msgid "Password successfully set."
 msgstr "Нууц үгийг амжилттай тохирууллаа."
 
+#: templates/account/messages/process_expired.txt:2
+msgid "This step has expired. Please start again."
+msgstr "Энэ алхмын хугацаа дууссан. Та эхнээс нь дахин эхэлнэ үү."
+
 #: templates/account/messages/phone_verification_sent.txt:2
 #, python-format
 msgid "A verification code has been sent to %(phone)s."

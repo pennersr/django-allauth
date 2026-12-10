@@ -1188,6 +1188,10 @@ msgstr "Лозинка је успешно промењена."
 msgid "Password successfully set."
 msgstr "Успешно сте поставили лозинку."
 
+#: templates/account/messages/process_expired.txt:2
+msgid "This step has expired. Please start again."
+msgstr "Време за овај корак је истекло. Почните испочетка."
+
 #: templates/account/messages/phone_verification_sent.txt:2
 #, python-format
 msgid "A verification code has been sent to %(phone)s."

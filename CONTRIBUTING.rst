@@ -185,7 +185,7 @@ Development Workflow
 
       nox -t lint
 
-5. **Commit your changes with meaningful commit messages**
+5. **Commit your changes with meaningful** `semantic commit`_ **messages**
 
 6. **Submit a pull request to the main repository**
 
@@ -197,7 +197,7 @@ Pull Request Guidelines
 - Ensure all tests pass
 - Follow the project's code style
 - Keep pull requests focused on a single topic
-- Write clear, descriptive commit messages
+- Write clear, descriptive `semantic commit`_ messages
 
 Additional Resources
 --------------------
@@ -207,5 +207,7 @@ Additional Resources
 - `Project Source <https://codeberg.org/allauth/django-allauth>`_
 
 Thank you for your contributions!
+
+.. _semantic commit: https://seesparkbox.com/foundry/semantic_commit_messages
 
 .. end-contributing

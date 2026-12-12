@@ -7,12 +7,33 @@
     Please consider supporting its continued development by becoming a sponsor at
     https://allauth.org/sponsors/. Your support helps keep this project thriving!
 
+Fixes
+-----
+
+- The password reset by code flow did not honor the
+  ``ACCOUNT_PASSWORD_RESET_BY_CODE_FORMAT`` setting, fixed.
+
+- The account views now show an expiry message when redirecting users after
+  their email verification or password reset by code flow has expired.
+
+- MFA: Renaming a WebAuthn authenticator that was deleted concurrently now returns
+  a 404 and leaves the authenticator deleted.
+
+
 Security notice
 ---------------
 
 - OpenID (the legacy protocol still used by Steam, not OpenID Connect) login did
   not honor ``SOCIALACCOUNT_LOGIN_ON_GET``.  It now requires a CSRF-protected
   POST by default. Thanks to Dickson Wu for reporting.
+
+- A password change or reset now cancels any in-progress login for that user.
+
+- MFA: WebAuthn registration now rejects malformed credentials, including JSON
+  values such as ``0`` and ``false``, with a validation error.
+
+- Fixed a SAML metadata cache key collision that could occur with different
+  combinations of metadata URL and entity ID.
 
 
 65.23.1 (2026-12-04)

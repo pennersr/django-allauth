@@ -8,7 +8,9 @@ from allauth.socialaccount import app_settings
 
 
 def respond_to_login_on_get(request: HttpRequest, provider):
-    if (not app_settings.LOGIN_ON_GET) and request.method == "GET":
+    if request.method == "HEAD" or (
+        request.method == "GET" and not app_settings.LOGIN_ON_GET
+    ):
         return render(
             request,
             f"socialaccount/login.{account_app_settings.TEMPLATE_EXTENSION}",

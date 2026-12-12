@@ -4,8 +4,9 @@ from unittest.mock import Mock, patch
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.test import override_settings
+from django.test import Client, override_settings
 from django.urls import reverse
+from django.utils.http import urlencode
 
 import pytest
 from openid import fetchers
@@ -59,6 +60,40 @@ def test_discovery_failure(client):
         reverse("openid_login"), dict(openid="https://discovery-failure.com/")
     )
     assert "openid" in resp.context["form"].errors
+
+
+@override_settings(SOCIALACCOUNT_LOGIN_ON_GET=False)
+def test_login_requires_confirmation(db):
+    client = Client(enforce_csrf_checks=True)
+    params = {"openid": "https://steamcommunity.com/openid", "process": "connect"}
+    url = f"{reverse('openid_login')}?{urlencode(params)}"
+
+    with patch.object(views.OpenIDLoginView, "perform_openid_auth") as authenticate:
+        response = client.get(url)
+        assert response.status_code == HTTPStatus.OK
+        assertTemplateUsed(response, "socialaccount/login.html")
+        assert response.context["process"] == "connect"
+        assert client.head(url).status_code == HTTPStatus.OK
+        assert client.post(url).status_code == HTTPStatus.FORBIDDEN
+        authenticate.assert_not_called()
+
+    response = client.post(url, HTTP_X_CSRFTOKEN=client.cookies["csrftoken"].value)
+    assert response.status_code == HTTPStatus.FOUND
+
+
+@override_settings(SOCIALACCOUNT_LOGIN_ON_GET=True)
+def test_login_on_get_is_opt_in(client, db):
+    url = reverse("openid_login")
+    params = {"openid": "https://steamcommunity.com/openid"}
+    assert client.head(url, params).status_code == HTTPStatus.OK
+    assert client.get(url, params).status_code == HTTPStatus.FOUND
+
+
+@override_settings(HEADLESS_ONLY=True)
+@pytest.mark.parametrize("method", ["get", "post"])
+def test_login_is_unavailable_in_headless_only_mode(client, method):
+    response = getattr(client, method)(reverse("openid_login"))
+    assert response.status_code == HTTPStatus.NOT_FOUND
 
 
 def test_login(client, db):

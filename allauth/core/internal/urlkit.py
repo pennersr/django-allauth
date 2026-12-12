@@ -1,5 +1,13 @@
 from django.conf import settings
+from django.http import Http404
 from django.urls import ResolverMatch, resolve
+
+from allauth import app_settings
+
+
+def raise_404_when_headless_only() -> None:
+    if app_settings.HEADLESS_ONLY:
+        raise Http404
 
 
 def script_aware_resolve(path: str) -> ResolverMatch:

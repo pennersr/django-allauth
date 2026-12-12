@@ -7,11 +7,12 @@
     Please consider supporting its continued development by becoming a sponsor at
     https://allauth.org/sponsors/. Your support helps keep this project thriving!
 
+Security notice
+---------------
 
-Fixes
------
-
-- ...
+- OpenID (the legacy protocol still used by Steam, not OpenID Connect) login did
+  not honor ``SOCIALACCOUNT_LOGIN_ON_GET``.  It now requires a CSRF-protected
+  POST by default. Thanks to Dickson Wu for reporting.
 
 
 65.23.1 (2026-12-04)

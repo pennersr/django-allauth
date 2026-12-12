@@ -22,12 +22,14 @@ from openid.extensions.sreg import SRegRequest
 from openid.message import InvalidOpenIDNamespace
 
 from allauth.account.internal.decorators import login_not_required
+from allauth.core.internal import urlkit
 from allauth.socialaccount.app_settings import QUERY_EMAIL
 from allauth.socialaccount.helpers import (
     complete_social_login,
     render_authentication_error,
 )
 from allauth.socialaccount.internal import statekit
+from allauth.socialaccount.providers.base.utils import respond_to_login_on_get
 from allauth.socialaccount.providers.openid.provider import OpenIDProvider
 
 from ..base import AuthError
@@ -52,6 +54,7 @@ class OpenIDLoginView(View):
     def dispatch(
         self, request: HttpRequest, *args: Any, **kwargs: Any
     ) -> HttpResponseBase:
+        urlkit.raise_404_when_headless_only()
         self.provider = self.provider_class(request)
         return super().dispatch(request, *args, **kwargs)
 
@@ -59,6 +62,10 @@ class OpenIDLoginView(View):
         form = self.get_form()
         if not form.is_valid():
             return render(request, self.template_name, {"form": form})
+
+        response = respond_to_login_on_get(request, self.provider)
+        if response is not None:
+            return response
 
         try:
             return self.perform_openid_auth(form)

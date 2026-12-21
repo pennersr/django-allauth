@@ -1,4 +1,4 @@
-65.23.2 (2026-12-17)
+65.23.3 (unreleased)
 ********************
 
 .. note::
@@ -6,6 +6,16 @@
     💙 **Is django-allauth's authentication the entrance to your business?**
     Please consider supporting its continued development by becoming a sponsor at
     https://allauth.org/sponsors/. Your support helps keep this project thriving!
+
+
+Security notice
+---------------
+
+- ...
+
+
+65.23.2 (2026-12-17)
+********************
 
 Fixes
 -----

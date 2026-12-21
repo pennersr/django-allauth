@@ -12,6 +12,7 @@ from allauth.idp.oidc.models import Client
 
 URI_TEST_CASES = [
     (False, "https://example.com", True),
+    (False, r"https://example.com/a\b", False),
     (False, "https://*.example.com", False),
     (True, "https://example.com", True),
     (True, "https://*.projectname.pages.dev/", True),
@@ -60,6 +61,17 @@ def test_cors_origin_wildcard_validation(allow_wildcards, origin, should_pass):
     else:
         with pytest.raises(ValidationError):
             client.clean_cors_origins()
+
+
+@pytest.mark.parametrize("allowed", [is_redirect_uri_allowed, is_origin_allowed])
+def test_uri_backslash(allowed):
+    uri = r"https://example.com/a\b"
+    assert not allowed(uri, [uri], False)
+
+
+def test_encoded_backslash_in_redirect_uri():
+    uri = "https://example.com/a%5Cb"
+    assert is_redirect_uri_allowed(uri, [uri], False)
 
 
 def test_wildcards_disabled_by_default():

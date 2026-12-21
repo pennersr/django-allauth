@@ -9,7 +9,6 @@ from django.forms import URLField
 from django.utils.translation import gettext_lazy as _
 
 from allauth.idp.oidc import app_settings
-from allauth.idp.oidc.internal import cimd
 from allauth.idp.oidc.models import Client
 
 
@@ -19,6 +18,24 @@ def is_loopback(parsed_uri: ParseResult, *, with_localhost: bool) -> bool:
         parsed_uri.hostname in ("127.0.0.1", "::1")
         or (with_localhost and parsed_uri.hostname == "localhost")
     )
+
+
+def _parse_uri(uri: str) -> ParseResult | None:
+    # Browsers can treat a backslash as a URL separator where urlparse()
+    # treats it as data. Reject it before comparing URI components.
+    if "\\" in uri:
+        return None
+    try:
+        return urlparse(uri)
+    except ValueError:
+        return None
+
+
+def parse_client_uri(uri: str) -> ParseResult:
+    parsed = _parse_uri(uri)
+    if parsed is None:
+        raise ValidationError(URLField.default_error_messages["invalid"])
+    return parsed
 
 
 def _validate_uri_wildcard_format(uri: str, allow_uri_wildcards: bool) -> None:
@@ -83,7 +100,9 @@ def is_parsed_redirect_uri_allowed(
     for_authorization: bool,
     allow_dynamic_localhost_port: bool = False,
 ) -> bool:
-    parsed_allowed_uri = urlparse(allowed_uri)
+    parsed_allowed_uri = _parse_uri(allowed_uri)
+    if parsed_allowed_uri is None:
+        return False
 
     if not _is_scheme_hostname_allowed(
         parsed_uri, parsed_allowed_uri, allow_uri_wildcards
@@ -124,7 +143,9 @@ def is_redirect_uri_allowed(
     *,
     allow_dynamic_localhost_port: bool = False,
 ) -> bool:
-    parsed_uri = urlparse(uri)
+    parsed_uri = _parse_uri(uri)
+    if parsed_uri is None:
+        return False
     return any(
         is_parsed_redirect_uri_allowed(
             parsed_uri,
@@ -140,10 +161,14 @@ def is_redirect_uri_allowed(
 def is_origin_allowed(
     origin: str, allowed_origins: list[str], allow_uri_wildcards: bool
 ) -> bool:
-    parsed_origin = urlparse(origin)
+    parsed_origin = _parse_uri(origin)
+    if parsed_origin is None:
+        return False
 
     for allowed_origin in allowed_origins:
-        parsed_allowed_origin = urlparse(allowed_origin)
+        parsed_allowed_origin = _parse_uri(allowed_origin)
+        if parsed_allowed_origin is None:
+            continue
         if (
             not _is_scheme_hostname_allowed(
                 parsed_origin, parsed_allowed_origin, allow_uri_wildcards
@@ -192,7 +217,9 @@ def is_post_logout_redirect_uri_allowed(
 def get_used_schemes(client: Client) -> set[str]:
     schemes = set()
     for uri in client.get_redirect_uris() + client.get_post_logout_redirect_uris():
-        parsed = urlparse(uri)
+        parsed = _parse_uri(uri)
+        if parsed is None:
+            continue
         if parsed.scheme:
             schemes.add(parsed.scheme)
     return schemes
@@ -222,7 +249,7 @@ def clean_post_logout_redirect_uri(
     allowed_schemes.update(get_used_schemes(client))
     if client.type == Client.Type.CONFIDENTIAL:
         allowed_schemes.add("http")
-    parsed = urlparse(post_logout_redirect_uri)
+    parsed = parse_client_uri(post_logout_redirect_uri)
     if not parsed.scheme or parsed.scheme not in allowed_schemes:
         raise ValidationError(URLField.default_error_messages["invalid"])
     if parsed.scheme in ("http", "https"):
@@ -238,6 +265,8 @@ def lookup_client(client_id: str) -> Client | None:
     client = Client.objects.filter(id=client_id).first()
     if not app_settings.CIMD_ENABLED:
         return client
+    from allauth.idp.oidc.internal import cimd
+
     return cimd.lookup_client(client_id, client)
 
 

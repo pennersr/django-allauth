@@ -119,6 +119,15 @@ def test_missing_redirect_uris(register_client):
     }
 
 
+@pytest.mark.parametrize("field", ["redirect_uris", "post_logout_redirect_uris"])
+def test_reject_backslash_in_uri(register_client, field):
+    metadata = {"redirect_uris": ["https://example.com/callback"]}
+    metadata[field] = [r"https://example.com/a\b"]
+    resp = register_client(metadata)
+    assert resp.status_code == HTTPStatus.BAD_REQUEST
+    assert field in resp.json()["error_description"]
+
+
 def test_invalid_post_logout_redirect_uris(register_client):
     resp = register_client(
         {

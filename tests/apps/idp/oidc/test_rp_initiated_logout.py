@@ -184,6 +184,7 @@ def test_app_logout_redirect_uri(client, oidc_client, logout_url, valid):
         (None, "https://rp.client/logged-out", ["https://rp.client/logout"]),
         # Different host -> rejected.
         (None, "https://evil.client/logout", ["https://rp.client/logout"]),
+        (None, r"https://evil.client\@rp.client/logout", ["https://rp.client/logout"]),
         # Registered query is a subset of the requested one -> allowed.
         (
             True,

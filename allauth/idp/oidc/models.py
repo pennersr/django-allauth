@@ -219,25 +219,37 @@ class Client(models.Model):
         return check_password(secret, self.secret)
 
     def clean_redirect_uris(self) -> list[str]:
-        from allauth.idp.oidc.internal.clientkit import _validate_uri_wildcard_format
+        from allauth.idp.oidc.internal.clientkit import (
+            _validate_uri_wildcard_format,
+            parse_client_uri,
+        )
 
         uris = self.get_redirect_uris()
         for uri in uris:
+            parse_client_uri(uri)
             _validate_uri_wildcard_format(uri, self.allow_uri_wildcards)
         return uris
 
     def clean_cors_origins(self) -> list[str]:
-        from allauth.idp.oidc.internal.clientkit import _validate_uri_wildcard_format
+        from allauth.idp.oidc.internal.clientkit import (
+            _validate_uri_wildcard_format,
+            parse_client_uri,
+        )
 
         origins = self.get_cors_origins()
         for origin in origins:
+            parse_client_uri(origin)
             _validate_uri_wildcard_format(origin, self.allow_uri_wildcards)
         return origins
 
     def clean(self) -> None:
+        from allauth.idp.oidc.internal.clientkit import parse_client_uri
+
         # the django admin doesn't call full_clean, so we need to call them here
         self.clean_redirect_uris()
         self.clean_cors_origins()
+        for uri in self.get_post_logout_redirect_uris():
+            parse_client_uri(uri)
 
     def __str__(self) -> str:
         return self.id

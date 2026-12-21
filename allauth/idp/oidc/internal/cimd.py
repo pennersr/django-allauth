@@ -5,7 +5,7 @@ import requests
 import time
 from http import HTTPStatus
 from typing import Any
-from urllib.parse import ParseResult, urlparse
+from urllib.parse import ParseResult
 
 from django.core.cache import cache
 from django.core.exceptions import ImproperlyConfigured, ValidationError
@@ -14,6 +14,7 @@ from allauth.core import context
 from allauth.core.internal import ratelimit
 from allauth.idp.oidc import app_settings
 from allauth.idp.oidc.adapter import get_adapter
+from allauth.idp.oidc.internal.clientkit import parse_client_uri
 from allauth.idp.oidc.internal.scope import get_supported_scopes
 from allauth.idp.oidc.models import Client
 
@@ -30,7 +31,7 @@ def is_cimd_url(client_id: str) -> bool:
 
 
 def validate_client_id(client_id: str) -> ParseResult:
-    parsed = urlparse(client_id)
+    parsed = parse_client_uri(client_id)
     if parsed.scheme != "https":
         raise ValidationError("client_id must use the https scheme.")
     if not parsed.hostname:
@@ -156,7 +157,9 @@ def validate_metadata(client_id: str, parsed: ParseResult, metadata: Any) -> Cli
     grant_types = _get_list_of_str(metadata, "grant_types", ["authorization_code"])
     redirect_uris = _get_list_of_str(metadata, "redirect_uris")
     response_types = _get_list_of_str(metadata, "response_types", ["code"])
-    _get_list_of_str(metadata, "post_logout_redirect_uris", [])
+    logout_uris = _get_list_of_str(metadata, "post_logout_redirect_uris", [])
+    for uri in redirect_uris + logout_uris:
+        parse_client_uri(uri)
     client = Client(
         id=client_id,
         name=name,

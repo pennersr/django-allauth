@@ -19,6 +19,10 @@ Security notice
   logged in by code and thereby verified the email address, the attacker could
   log in with the password they set at signup. Thanks to aquat1ca for reporting.
 
+- IdP: A backslash in an OIDC post-logout redirect URI could cause browsers
+  to redirect to an unregistered host. Thanks to James Khor (@jamesKhor)
+  for reporting.
+
 
 65.23.2 (2026-12-17)
 ********************

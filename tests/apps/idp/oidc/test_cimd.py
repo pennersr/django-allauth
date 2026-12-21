@@ -115,6 +115,7 @@ def test_is_cimd_url_allowed(settings, rf, allowed_hosts, expected):
     "client_id,error_match",
     [
         (CIMD_CLIENT_ID, None),
+        (r"https://example.com/app\metadata", "valid URL"),
         (f"{CIMD_CLIENT_ID}/okay", None),
         (f"{CIMD_CLIENT_ID}/disallowed", "not permitted"),
         ("https://example.com", "path"),
@@ -223,6 +224,11 @@ def test_validate_metadata_invalid_default_scopes(db, settings):
         (_metadata_factory(scope=None), "scope"),
         (_metadata_factory(scope="openid unsupported"), "Unsupported scope"),
         (_metadata_factory(redirect_uris=[123]), "redirect_uris"),
+        (_metadata_factory(redirect_uris=[r"https://example.com/a\b"]), "valid URL"),
+        (
+            _metadata_factory(post_logout_redirect_uris=[r"https://example.com/a\b"]),
+            "valid URL",
+        ),
         (_metadata_factory(redirect_uris=NotImplemented), "redirect_uris"),
         (
             _metadata_factory(post_logout_redirect_uris=[123]),

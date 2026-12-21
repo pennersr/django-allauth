@@ -15,6 +15,7 @@ from allauth.idp.oidc.adapter import get_adapter
 from allauth.idp.oidc.internal.clientkit import (
     clean_post_logout_redirect_uri,
     lookup_client,
+    parse_client_uri,
 )
 from allauth.idp.oidc.internal.oauthlib import device_codes
 from allauth.idp.oidc.internal.scope import get_supported_scopes
@@ -210,8 +211,14 @@ class ClientRegistrationForm(forms.Form):
             raise forms.ValidationError(f"{field_name} must be an array of strings.")
         return value
 
+    def _clean_uris(self, field_name: str) -> list[str]:
+        uris = self._clean_string_list(field_name)
+        for uri in uris:
+            parse_client_uri(uri)
+        return uris
+
     def clean_redirect_uris(self) -> list[str]:
-        uris = self._clean_string_list("redirect_uris")
+        uris = self._clean_uris("redirect_uris")
         if not uris:
             raise forms.ValidationError(
                 "redirect_uris is required and must be a non-empty array."
@@ -219,7 +226,7 @@ class ClientRegistrationForm(forms.Form):
         return uris
 
     def clean_post_logout_redirect_uris(self) -> list[str]:
-        return self._clean_string_list("post_logout_redirect_uris")
+        return self._clean_uris("post_logout_redirect_uris")
 
     def clean_grant_types(self) -> list[str]:
         grant_types = self._clean_string_list("grant_types") or ["authorization_code"]

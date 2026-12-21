@@ -24,8 +24,13 @@ PHONE_VERIFICATION_SESSION_KEY = "account_phone_verification"
 
 def verify_phone_indirectly(
     request: HttpRequest, user: AbstractBaseUser, phone: str
-) -> None:
-    get_adapter().set_phone_verified(user, phone)
+) -> bool:
+    adapter = get_adapter()
+    current = adapter.get_phone(user)
+    if not current or current[0] != phone:
+        return False
+    adapter.set_phone_verified(user, phone)
+    return True
 
 
 class PhoneVerificationProcess(AbstractCodeVerificationProcess):

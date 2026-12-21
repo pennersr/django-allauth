@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from django.db import transaction
 from django.http import HttpRequest
 
 from allauth.account import app_settings, signals
@@ -7,11 +8,17 @@ from allauth.account.internal.flows._authenticate_by_code import (
     BaseConfirmAuthenticationCodeProcess,
 )
 from allauth.account.internal.flows.email_verification import verify_email_indirectly
-from allauth.account.internal.flows.login import perform_login, record_authentication
+from allauth.account.internal.flows.login import (
+    perform_login,
+    record_authentication,
+    should_wipe_credentials,
+    wipe_credentials,
+)
 from allauth.account.internal.flows.phone_verification import verify_phone_indirectly
 from allauth.account.internal.stagekit import clear_login, stash_login
 from allauth.account.models import Login
 from allauth.account.stages import LoginByCodeStage, LoginStageController
+from allauth.core.internal.httpkit import headed_redirect_response
 
 
 LOGIN_CODE_STATE_KEY = "login_code"
@@ -33,13 +40,39 @@ class LoginCodeVerificationProcess(BaseConfirmAuthenticationCodeProcess):
         phone = self.state.get("phone")
         user = self.user
         assert user  # nosec
+        # When login by code is initiated by the user, they prove control of
+        # the email address or phone number alone. Someone else may have set
+        # up the existing credentials. Only wipe them on first login, as an
+        # established account may have an unverified secondary address.
+        #
+        # If the code process was triggered indirectly via an existing login
+        # stage, we rely on the preceding flow to have handled the credentials:
+        #
+        # - Password login: the user already proved knowledge of the password.
+        # - Signup: the user just created the account in this session.
+        # - Social email authentication: _accept_login() already checked
+        #   whether to wipe credentials.
+        # - Social login: the user authenticated with a connected account.
+        # - Password reset: the user just replaced the password.
+        # - Passkey login: the user authenticated with a registered passkey.
+        with transaction.atomic():
+            wipe = self.state["initiated_by_user"] and should_wipe_credentials(
+                user, email=email, phone=phone, first_login_only=True
+            )
+            if email:
+                verified = verify_email_indirectly(self.request, user, email)
+            elif phone:
+                verified = verify_phone_indirectly(self.request, user, phone)
+            else:
+                raise ValueError("Expected an email address or phone number")
+            if not verified:
+                self.abort()
+                return headed_redirect_response("account_login")
+            if wipe:
+                wipe_credentials(self.request, user, email=email, phone=phone)
         record_authentication(
             self.request, user, method="code", email=email, phone=phone
         )
-        if email:
-            verify_email_indirectly(self.request, user, email)
-        if phone:
-            verify_phone_indirectly(self.request, user, phone)
         if self.state["initiated_by_user"]:
             # Just requesting a login code does is not considered to be a real login,
             # yet, is needed in order to make the stage machinery work. Now that we've

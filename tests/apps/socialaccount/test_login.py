@@ -99,6 +99,53 @@ def test_email_authentication(
         assert not updated_signal.called
 
 
+@pytest.mark.parametrize("verification", ["mandatory", "optional"])
+def test_email_authentication_existing_connection(
+    settings, user_factory, sociallogin_factory, request_factory, verification
+):
+    settings.ACCOUNT_EMAIL_VERIFICATION = verification
+    settings.SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
+    settings.SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
+    user = user_factory(email_verified=False)
+    old = SocialAccount.objects.create(user=user, provider="unittest-server", uid="old")
+    sociallogin = sociallogin_factory(email=user.email)
+    request = request_factory.get("/")
+    request.user = AnonymousUser()
+    with context.request_context(request):
+        complete_social_login(request, sociallogin)
+
+    accounts = SocialAccount.objects.filter(user=user)
+    assert accounts.filter(pk=old.pk).exists() == (verification == "optional")
+    assert accounts.filter(uid=sociallogin.account.uid).exists()
+
+
+def test_repeated_email_authentication_preserves_sessions(
+    settings, user_factory, sociallogin_factory, request_factory
+):
+    settings.ACCOUNT_EMAIL_VERIFICATION = "optional"
+    settings.SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
+    settings.SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = False
+    user = user_factory(email_verified=False)
+
+    def login_by_email():
+        request = request_factory.get("/")
+        request.user = AnonymousUser()
+        with context.request_context(request):
+            complete_social_login(request, sociallogin_factory(email=user.email))
+        assert request.user == user
+        user.refresh_from_db()
+
+    login_by_email()
+    assert not user.has_usable_password()
+    session_hash = user.get_session_auth_hash()
+    with patch(
+        "allauth.usersessions.internal.flows.sessions.end_other_sessions"
+    ) as end:
+        login_by_email()
+    assert user.get_session_auth_hash() == session_hash
+    end.assert_not_called()
+
+
 def test_login_cancelled(client, db):
     resp = client.get(reverse("socialaccount_login_cancelled"))
     assert resp.status_code == HTTPStatus.OK

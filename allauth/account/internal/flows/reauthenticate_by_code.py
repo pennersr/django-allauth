@@ -6,10 +6,9 @@ from allauth.account import app_settings, signals
 from allauth.account.internal.flows._authenticate_by_code import (
     BaseConfirmAuthenticationCodeProcess,
 )
-from allauth.account.internal.flows.email_verification import verify_email_indirectly
 from allauth.account.internal.flows.login import record_authentication
-from allauth.account.internal.flows.phone_verification import verify_phone_indirectly
 from allauth.account.internal.flows.reauthentication import (
+    get_reauthentication_code_recipients,
     raise_if_reauthentication_method_not_enabled,
 )
 
@@ -29,6 +28,15 @@ class ConfirmReauthenticationCodeProcess(BaseConfirmAuthenticationCodeProcess):
             user=user,
         )
 
+    def is_valid(self) -> bool:
+        if not super().is_valid() or not self.user:
+            return False
+        # The recipient must still be verified when the code is used or resent.
+        recipient = {
+            key: self.state[key] for key in ("email", "phone") if self.state.get(key)
+        }
+        return recipient in get_reauthentication_code_recipients(self.user)
+
     def finish(self) -> None:
         raise_if_reauthentication_method_not_enabled("code")
         email = self.state.get("email")
@@ -43,10 +51,6 @@ class ConfirmReauthenticationCodeProcess(BaseConfirmAuthenticationCodeProcess):
             phone=phone,
             reauthenticated=True,
         )
-        if email:
-            verify_email_indirectly(self.request, user, email)
-        if phone:
-            verify_phone_indirectly(self.request, user, phone)
         self.request.session.pop(REAUTHENTICATION_CODE_SESSION_KEY, None)
 
     def record_invalid_attempt(self) -> bool:

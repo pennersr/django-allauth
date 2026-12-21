@@ -44,7 +44,9 @@ def request_login_by_code(mailoutbox, get_expected_login_code):
     return f
 
 
-def test_login_by_code(client, user, request_login_by_code):
+@pytest.mark.parametrize("email_verified", [False, True])
+def test_login_by_code(client, user, request_login_by_code, settings, email_verified):
+    settings.ACCOUNT_EMAIL_VERIFICATION = "mandatory"
     code = request_login_by_code(client, user.email)
     code_with_ws = f" {code[0:3]} {code[3:]}"
     resp = client.post(
@@ -54,11 +56,28 @@ def test_login_by_code(client, user, request_login_by_code):
     assert resp.status_code == HTTPStatus.FOUND
     assert LOGIN_SESSION_KEY not in client.session
     assert resp["location"] == "/foo"
+    user.refresh_from_db()
+    assert EmailAddress.objects.get(user=user).verified
+    assert user.has_usable_password() is email_verified
     assert get_authentication_records(resp.wsgi_request, user)[-1] == {
         "method": "code",
         "email": user.email,
         "at": ANY,
     }
+
+
+def test_login_by_code_secondary_email(
+    client, user, user_password, request_login_by_code
+):
+    client.force_login(user)
+    client.logout()
+    address = EmailAddress.objects.create(user=user, email="secondary@example.org")
+    code = request_login_by_code(client, address.email)
+    client.post(reverse("account_confirm_login_code"), data={"code": code})
+    address.refresh_from_db()
+    user.refresh_from_db()
+    assert address.verified
+    assert user.check_password(user_password)
 
 
 def test_login_by_code_resend_limited(
@@ -172,6 +191,8 @@ def test_login_by_code_required(
         resp = client.post(reverse("account_confirm_login_code"), data={"code": code})
         email_address.refresh_from_db()
         assert email_address.verified
+        user.refresh_from_db()
+        assert user.check_password(password)
     assert resp["location"] == settings.LOGIN_REDIRECT_URL
 
 

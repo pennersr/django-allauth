@@ -393,12 +393,12 @@ class SocialLogin:
             self._did_authenticate_by_email = user_email[1]
 
     def _accept_login(self, request: HttpRequest) -> None:
-        from allauth.socialaccount.internal.flows.email_authentication import (
-            wipe_password,
-        )
+        from allauth.account.internal.flows.login import wipe_credentials_if_unverified
 
         if self._did_authenticate_by_email and self.user:
-            wipe_password(request, self.user, self._did_authenticate_by_email)
+            wipe_credentials_if_unverified(
+                request, self.user, email=self._did_authenticate_by_email
+            )
             if app_settings.EMAIL_AUTHENTICATION_AUTO_CONNECT:
                 self.connect(context.request, self.user)
 

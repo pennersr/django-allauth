@@ -36,10 +36,15 @@ Available settings:
         }
       }
 
+  We also strongly recommend enabling mandatory email verification. Even
+  when the provider can be fully trusted, someone other than the owner of
+  the email address may have created the local account. See
+  :ref:`ACCOUNT_EMAIL_VERIFICATION <account-email-verification>`.
+
 ``SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT`` (default: ``False``)
   In case email authentication is applied, this setting controls whether or not
   the social account is automatically connected to the local account. In case of
-  ``False`` the local account remains unchanged during the login. In case of
+  ``False``, the social account is not connected to the local account. In case of
   ``True``, the social account for which the email matched, is automatically
   added to the list of social accounts connected to the local account. As a
   result, even if the user were to change the email address afterwards, social

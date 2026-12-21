@@ -13,6 +13,7 @@ from allauth.account.internal.flows.manage_email import (
     sync_user_email_address,
 )
 from allauth.account.internal.flows.signup import send_unknown_account_mail
+from allauth.account.internal.userkit import user_email
 from allauth.account.models import EmailAddress, Login
 from allauth.core.exceptions import ImmediateHttpResponse
 from allauth.core.internal import ratelimit
@@ -24,6 +25,9 @@ from allauth.utils import build_absolute_uri
 def verify_email_indirectly(
     request: HttpRequest, user: AbstractBaseUser, email: str
 ) -> bool:
+    # Admin-created users may only have an email on the user model.
+    if user_email(user) == email.lower():
+        sync_user_email_address(user)
     try:
         email_address = EmailAddress.objects.get_for_user(user, email)
     except EmailAddress.DoesNotExist:

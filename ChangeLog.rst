@@ -14,6 +14,11 @@ Security notice
 - IdP: device codes confirmed before a password change or reset can no longer
   be exchanged for tokens. Thanks to Rahil Sahu for reporting.
 
+- Login by code: An attacker could sign up using someone else's email address,
+  but mandatory verification prevented them from logging in. Once the real owner
+  logged in by code and thereby verified the email address, the attacker could
+  log in with the password they set at signup. Thanks to aquat1ca for reporting.
+
 
 65.23.2 (2026-12-17)
 ********************

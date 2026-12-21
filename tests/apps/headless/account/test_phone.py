@@ -121,9 +121,11 @@ def test_login(
         assert resp.status_code == HTTPStatus.OK
 
 
+@pytest.mark.parametrize("phone_verified", [False, True])
 def test_login_by_code(
     client,
-    user_with_phone,
+    user_factory,
+    phone_verified,
     phone,
     headless_reverse,
     settings_impacting_urls,
@@ -133,6 +135,7 @@ def test_login_by_code(
         ACCOUNT_SIGNUP_FIELDS=["phone*"],
         ACCOUNT_LOGIN_METHODS=("phone",),
     ):
+        user = user_factory(phone=phone, phone_verified=phone_verified)
         resp = client.post(
             headless_reverse("headless:account:request_login_code"),
             data={
@@ -150,6 +153,9 @@ def test_login_by_code(
         assert resp.status_code == HTTPStatus.OK
         data = resp.json()
         assert data["meta"]["is_authenticated"]
+        user.refresh_from_db()
+        assert get_account_adapter().get_phone(user) == (phone, True)
+        assert user.has_usable_password() is phone_verified
 
 
 def test_signup(

@@ -208,6 +208,42 @@ def test_device_flow(
         }
 
 
+@pytest.mark.parametrize("reason", ["password_changed", "missing_hash"])
+def test_device_flow_invalidated_after_confirmation(
+    client, auth_client, device_client, enable_cache, user, reason
+):
+    resp = client.post(
+        reverse("idp:oidc:device_code"),
+        data=urlencode({"client_id": device_client.id, "scope": "openid"}),
+        content_type="application/x-www-form-urlencoded",
+    )
+    assert resp.status_code == HTTPStatus.OK
+    data = resp.json()
+    resp = auth_client.post(data["verification_uri_complete"], {"action": "confirm"})
+    assertTemplateUsed(resp, "idp/oidc/device_authorization_confirmed.html")
+
+    if reason == "password_changed":
+        user.set_password("new-password")
+        user.save(update_fields=["password"])
+    else:
+        # Simulate a device code confirmed before the upgrade.
+        state = cache.get(device_codes.cache_device_code_key(data["device_code"]))
+        del state["user_auth_hash"]
+        device_codes.update_device_state(data["device_code"], state)
+
+    resp = client.post(
+        reverse("idp:oidc:token"),
+        {
+            "device_code": data["device_code"],
+            "grant_type": Client.GrantType.DEVICE_CODE,
+            "client_id": device_client.id,
+        },
+    )
+    assert resp.status_code == HTTPStatus.BAD_REQUEST
+    assert resp.json() == {"error": "access_denied"}
+    assert not Token.objects.filter(client=device_client).exists()
+
+
 def test_device_flow_refresh_token_expiry(
     client,
     auth_client,

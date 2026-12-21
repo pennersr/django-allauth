@@ -10,6 +10,7 @@ from django.contrib.auth.models import AbstractBaseUser
 from django.core.exceptions import FieldDoesNotExist
 from django.db import models
 from django.db.models import Q
+from django.utils.crypto import constant_time_compare
 from django.utils.encoding import force_str
 
 from allauth.account import app_settings
@@ -188,3 +189,25 @@ def get_user_auth_hash(user: AbstractBaseUser | None) -> str | None:
     if user is None or not hasattr(user, "get_session_auth_hash"):
         return None
     return hashlib.sha256(user.get_session_auth_hash().encode()).hexdigest()
+
+
+def matches_user_auth_hash(
+    user: AbstractBaseUser | None, user_auth_hash: object
+) -> bool:
+    if not isinstance(user_auth_hash, str):
+        return False
+    auth_hash = get_user_auth_hash(user)
+    if auth_hash is None:
+        return False
+    if constant_time_compare(user_auth_hash, auth_hash):
+        return True
+    get_fallback_hashes = getattr(user, "get_session_auth_fallback_hash", None)
+    if get_fallback_hashes is None:
+        return False
+    return any(
+        constant_time_compare(
+            user_auth_hash,
+            hashlib.sha256(fallback_hash.encode("utf-8")).hexdigest(),
+        )
+        for fallback_hash in get_fallback_hashes()
+    )

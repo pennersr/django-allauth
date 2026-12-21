@@ -22,7 +22,12 @@ from oauthlib.oauth2.rfc8628.errors import (
 )
 
 from allauth.account.adapter import get_adapter as get_account_adapter
-from allauth.account.internal.userkit import str_to_user_id, user_id_to_str
+from allauth.account.internal.userkit import (
+    get_user_auth_hash,
+    matches_user_auth_hash,
+    str_to_user_id,
+    user_id_to_str,
+)
 from allauth.core.internal.cryptokit import compare_user_code
 from allauth.idp.oidc.internal.clientkit import lookup_public_client
 from allauth.idp.oidc.internal.oauthlib.utils import get_validator_context
@@ -90,6 +95,8 @@ def confirm_or_deny_device_code(
         return False
     data["granted"] = confirm
     data["user"] = user_id_to_str(user)
+    if confirm:
+        data["user_auth_hash"] = get_user_auth_hash(user)
     return update_device_state(device_code, data)
 
 
@@ -131,7 +138,11 @@ def poll_device_code(
     cache.delete(cache_key)
 
     user = get_user_model().objects.filter(pk=str_to_user_id(data["user"])).first()
-    if user is None or not user.is_active:
+    if (
+        user is None
+        or not user.is_active
+        or not matches_user_auth_hash(user, data.get("user_auth_hash"))
+    ):
         raise AccessDenied
     ctx = get_validator_context()
     ctx.authorized_device_code = (client_id, device_code)

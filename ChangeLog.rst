@@ -11,7 +11,8 @@
 Security notice
 ---------------
 
-- ...
+- IdP: device codes confirmed before a password change or reset can no longer
+  be exchanged for tokens. Thanks to Rahil Sahu for reporting.
 
 
 65.23.2 (2026-12-17)

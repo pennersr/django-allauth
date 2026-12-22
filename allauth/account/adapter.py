@@ -768,9 +768,8 @@ class DefaultAccountAdapter(BaseAdapter):
     def _get_login_attempts_cache_key(
         self, request: HttpRequest, **credentials: Any
     ) -> str:
-        site = get_current_site(request)
         login = credentials.get("email", credentials.get("username", "")).lower()
-        return f"{site.domain}:{login}"
+        return f"login:{login}"
 
     def _delete_login_attempts_cached_email(
         self, request: HttpRequest, **credentials: Any

@@ -1,7 +1,5 @@
 import sys
 from http import HTTPStatus
-from types import SimpleNamespace
-from unittest.mock import patch
 
 from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseRedirect
@@ -26,14 +24,17 @@ def test_is_open_for_signup(settings, rf, enabled):
     assert DefaultAccountAdapter(request).is_open_for_signup(request) is enabled
 
 
-def test_login_attempts_cache_key_uses_lowered_login(db, rf):
+def test_login_attempts_cache_key_uses_lowered_login(rf):
     adapter = DefaultAccountAdapter()
-    site = SimpleNamespace(domain="example.com")
-    with (patch("allauth.account.adapter.get_current_site", return_value=site),):
-        plain = adapter._get_login_attempts_cache_key(rf.get("/"), username="Admin")
-        accented = adapter._get_login_attempts_cache_key(rf.get("/"), username="Ádmin")
-    assert plain == "example.com:admin"
-    assert accented == "example.com:ádmin"
+    request = rf.get("/")
+    assert (
+        adapter._get_login_attempts_cache_key(request, username="Admin")
+        == "login:admin"
+    )
+    assert (
+        adapter._get_login_attempts_cache_key(request, username="Ádmin")
+        == "login:ádmin"
+    )
 
 
 def test_adapter_pre_login(settings, user, user_password, client):

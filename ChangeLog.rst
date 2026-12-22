@@ -21,6 +21,10 @@ Fixes
 Security notice
 ---------------
 
+- Account: Without Django's sites framework, variations of the Host header
+  could bypass the per-account rate limit on failed password logins and
+  reauthentication attempts.
+
 - IdP: device codes confirmed before a password change or reset can no longer
   be exchanged for tokens. Thanks to Rahil Sahu for reporting.
 

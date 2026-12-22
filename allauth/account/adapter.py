@@ -780,13 +780,14 @@ class DefaultAccountAdapter(BaseAdapter):
         self, request: HttpRequest, **credentials: Any
     ) -> None:
         cache_key = self._get_login_attempts_cache_key(request, **credentials)
-        # Here, we wipe the login failed rate limit, completely. This is safe,
-        # as we only do this on a succesful password reset, which is rate limited
-        # on itself (e.g. sending of email etc.).
+        # Here, we wipe the failed login rate limit for this email address only.
+        # This is safe, as we only do this on a successful password reset, which
+        # is itself rate limited (e.g. sending of email etc.).
         ratelimit.clear(
             request,
             app="allauth.account",
             action="login_failed",
+            per="key",
             key=cache_key,
         )
 

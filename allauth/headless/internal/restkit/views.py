@@ -18,6 +18,13 @@ class RESTView(View):
     def dispatch(
         self, request: HttpRequest, *args: Any, **kwargs: Any
     ) -> HttpResponseBase:
+        method = (request.method or "").lower()
+        if (
+            method == "options"
+            or method not in self.http_method_names
+            or not hasattr(self, method)
+        ):
+            return super().dispatch(request, *args, **kwargs)
         return self.handle(request, *args, **kwargs)
 
     def handle(

@@ -308,11 +308,14 @@ def clear(
     app: str,
     action: str,
     config: dict[str, str] | None = None,
+    per: str | None = None,
     key=None,
     user=None,
 ) -> None:
     rates = get_rates(app=app, action=action, config=config)
     for rate in rates:
+        if per is not None and rate.per != per:
+            continue
         cache_key = get_cache_key(
             request, app=app, action=action, rate=rate, key=key, user=user
         )

@@ -11,7 +11,11 @@
 Fixes
 -----
 
-- ...
+- Account: A successful password reset also cleared the failed-login rate
+  limit for the caller's IP address.
+
+- Headless: Unsupported HTTP methods could trigger password validation
+  before the login endpoint rejected the request.
 
 
 65.23.3 (2026-12-22)

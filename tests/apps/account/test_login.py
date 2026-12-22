@@ -158,7 +158,7 @@ class LoginTests(TestCase):
     @override_settings(
         ACCOUNT_LOGIN_METHODS={app_settings.LoginMethod.EMAIL},
         ACCOUNT_EMAIL_VERIFICATION=app_settings.EmailVerificationMethod.MANDATORY,
-        ACCOUNT_LOGIN_ATTEMPTS_LIMIT=1,
+        ACCOUNT_RATE_LIMITS={"login_failed": "1/m/ip,1/m/key"},
         CACHES={
             "default": {
                 "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
@@ -187,7 +187,9 @@ class LoginTests(TestCase):
             "The email address and/or password you specified are not correct.",
         )
         resp = self.client.post(
-            reverse("account_login"), {"login": user.email, "password": "bad"}
+            reverse("account_login"),
+            {"login": user.email, "password": "bad"},
+            REMOTE_ADDR="192.0.2.2",
         )
         self.assertFormError(
             resp.context["form"],
@@ -224,9 +226,22 @@ class LoginTests(TestCase):
         user = get_user_model().objects.get(pk=user.pk)
         self.assertTrue(user.check_password(new_password))
 
+        # Resetting a password must not clear the IP limit.
         resp = self.client.post(
             reverse("account_login"),
             {"login": user.email, "password": new_password},
+        )
+        self.assertFormError(
+            resp.context["form"],
+            None,
+            "Too many failed login attempts. Try again later.",
+        )
+
+        # The account limit has been cleared, so a different IP can log in.
+        resp = self.client.post(
+            reverse("account_login"),
+            {"login": user.email, "password": new_password},
+            REMOTE_ADDR="192.0.2.1",
         )
 
         self.assertRedirects(

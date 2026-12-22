@@ -7,6 +7,22 @@ from allauth.account.signals import user_logged_in
 from allauth.headless.base.response import AuthenticationResponse
 
 
+@pytest.mark.parametrize("method", ["put", "patch", "delete"])
+def test_login_unsupported_method(headless_reverse, client, method):
+    resp = getattr(client, method)(
+        headless_reverse("headless:account:login"),
+        data={},
+        content_type="application/json",
+    )
+    assert resp.status_code == HTTPStatus.METHOD_NOT_ALLOWED
+
+
+def test_login_options(headless_reverse, client):
+    resp = client.options(headless_reverse("headless:account:login"))
+    assert resp.status_code == HTTPStatus.OK
+    assert "POST" in resp["Allow"]
+
+
 def test_auth_password_input_error(headless_reverse, client):
     resp = client.post(
         headless_reverse("headless:account:login"),

@@ -40,6 +40,26 @@ def test_validating_codes_by_get_is_limited(
             assert resp.json()["errors"][0]["code"] == "incorrect_code"
 
 
+@pytest.mark.parametrize("known_email", [True, False])
+def test_incorrect_code_does_not_expose_password_errors(
+    client, user, headless_reverse, known_email, settings
+):
+    settings.ACCOUNT_PREVENT_ENUMERATION = True
+    resp = client.post(
+        headless_reverse("headless:account:request_password_reset"),
+        data={"email": user.email if known_email else "unknown@example.com"},
+        content_type="application/json",
+    )
+    assert resp.status_code == HTTPStatus.UNAUTHORIZED
+    resp = client.post(
+        headless_reverse("headless:account:reset_password"),
+        data={"key": "wrong", "password": "abc"},
+        content_type="application/json",
+    )
+    assert resp.status_code == HTTPStatus.BAD_REQUEST
+    assert [error["code"] for error in resp.json()["errors"]] == ["incorrect_code"]
+
+
 def test_validating_codes_by_get_limitation_carriers_over_to_post(
     client, user, headless_reverse
 ):

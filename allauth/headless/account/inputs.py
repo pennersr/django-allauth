@@ -161,7 +161,7 @@ class ResetPasswordInput(ResetPasswordKeyInput):
     def clean(self):
         cleaned_data = super().clean()
         password = self.cleaned_data.get("password")
-        if self.user and password is not None:
+        if "key" in cleaned_data and self.user and password is not None:
             try:
                 get_account_adapter().clean_password(password, user=self.user)
             except ValidationError as e:

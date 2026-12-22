@@ -23,6 +23,9 @@ Security notice
   to redirect to an unregistered host. Thanks to James Khor (@jamesKhor)
   for reporting.
 
+- Headless: When resetting a password by code, password validation errors
+  could reveal whether an email address was registered (enumeration).
+
 
 65.23.2 (2026-12-17)
 ********************

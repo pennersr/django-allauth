@@ -21,6 +21,9 @@ Fixes
 Security notice
 ---------------
 
+- Account: Failed password logins by phone could count against the same
+  rate limit for all phone numbers, preventing other users from logging in.
+
 - Account: Without Django's sites framework, variations of the Host header
   could bypass the per-account rate limit on failed password logins and
   reauthentication attempts.

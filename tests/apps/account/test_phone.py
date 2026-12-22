@@ -105,6 +105,34 @@ def test_login_with_verified_phone_and_password(
         assert resp["location"] == settings.LOGIN_REDIRECT_URL
 
 
+def test_failed_login_limit_is_per_phone(
+    client,
+    settings_impacting_urls,
+    enable_cache,
+    user_factory,
+    user_password,
+    phone_factory,
+):
+    with settings_impacting_urls(
+        ACCOUNT_SIGNUP_FIELDS=["phone*", "password1*"],
+        ACCOUNT_LOGIN_METHODS=["phone"],
+        ACCOUNT_RATE_LIMITS={"login_failed": "1/m/key"},
+    ):
+        first, second = phone_factory(), phone_factory()
+        user_factory(phone=first, phone_verified=True)
+        user_factory(phone=second, phone_verified=True)
+        url = reverse("account_login")
+        resp = client.post(url, data={"login": first, "password": "wrong"})
+        assert resp.status_code == HTTPStatus.OK
+        resp = client.post(url, data={"login": first, "password": user_password})
+        assert resp.context["form"].non_field_errors() == [
+            "Too many failed login attempts. Try again later."
+        ]
+        resp = client.post(url, data={"login": second, "password": user_password})
+        assert resp.status_code == HTTPStatus.FOUND, resp.context["form"].errors
+        assert resp["location"] == settings.LOGIN_REDIRECT_URL
+
+
 def test_login_with_unverified_phone_and_password(
     client, settings_impacting_urls, phone, password_factory, user_factory, sms_outbox
 ):

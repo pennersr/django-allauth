@@ -31,11 +31,10 @@ Security notice
 - Login by code: An attacker could sign up using someone else's email address,
   but mandatory verification prevented them from logging in. Once the real owner
   logged in by code and thereby verified the email address, the attacker could
-  log in with the password they set at signup. Thanks to aquat1ca for reporting.
+  log in with the password they set at signup.
 
 - IdP: A backslash in an OIDC post-logout redirect URI could cause browsers
-  to redirect to an unregistered host. Thanks to James Khor (@jamesKhor)
-  for reporting.
+  to redirect to an unregistered host. Thanks to James Khor for reporting.
 
 - Headless: When resetting a password by code, password validation errors
   could reveal whether an email address was registered (enumeration).

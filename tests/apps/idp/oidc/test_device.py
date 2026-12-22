@@ -46,6 +46,18 @@ def test_device_flow_invalid_client(
     }
 
 
+def test_device_flow_resource_with_query(client, device_client):
+    resp = client.post(
+        reverse("idp:oidc:device_code"),
+        data={
+            "client_id": device_client.id,
+            "resource": "https://api.example.com/?t=1",
+        },
+    )
+    assert resp.status_code == HTTPStatus.BAD_REQUEST
+    assert resp.json()["error"] == "invalid_target"
+
+
 def test_device_flow_invalid_scope(db, client, device_client):
     payload = {
         "client_id": device_client.id,

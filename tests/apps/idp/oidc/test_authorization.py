@@ -1023,6 +1023,7 @@ def test_authorization_code_invalid_with_resource(
     )
     assert resp.status_code == HTTPStatus.OK
     assertTemplateUsed(resp, "idp/oidc/error.html")
+    assert resp.context["error"].error == "invalid_target"
 
 
 @pytest.mark.parametrize(

@@ -43,6 +43,7 @@ def test_resource_forbidden(db, client, access_token_factory, user, oidc_client)
         ([], True),
         (["https://some.other/resource"], False),
         (["http://testserver/idp/drf/resource"], True),
+        (["http://testserver/idp/drf/resource?tenant=b"], False),
         (["http://testserver/idp/drf/resource/sub"], False),
         (["http://testserver/idp/drf"], True),
         (["http://testserver/idp/drf/other-resource"], False),
@@ -65,7 +66,9 @@ def test_resources_granted(
         resources=resources,
     )
     resp = client.get(
-        reverse("idp_rest_framework_resource"), HTTP_AUTHORIZATION=f"bearer {token}"
+        reverse("idp_rest_framework_resource"),
+        data={"tenant": "a"},
+        HTTP_AUTHORIZATION=f"bearer {token}",
     )
     if success:
         assert resp.status_code == HTTPStatus.OK

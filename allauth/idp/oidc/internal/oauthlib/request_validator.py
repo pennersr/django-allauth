@@ -328,11 +328,9 @@ class OAuthLibRequestValidator(RequestValidator):
         access_token.set_user_auth_hash()
         if ctx.grant_id is not None:
             access_token.set_grant_id(ctx.grant_id)
-        if resources := ctx.requested_resources:
-            if not is_resources_subset(resources, ctx.granted_resources):
-                raise InvalidTargetError
-        else:
-            resources = ctx.granted_resources
+        if not is_resources_subset(ctx.requested_resources, ctx.granted_resources):
+            raise InvalidTargetError
+        resources = ctx.requested_resources or ctx.granted_resources
         if resources:
             access_token.set_resources(resources)
         return access_token

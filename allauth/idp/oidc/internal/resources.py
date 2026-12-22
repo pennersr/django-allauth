@@ -17,7 +17,10 @@ class InvalidTargetError(OAuth2Error):
 def get_resources(request: HttpRequest) -> list[str]:
     params = request.GET if request.method == "GET" else request.POST
     resources = params.getlist("resource")
-    validate_resources(resources)
+    try:
+        validate_resources(resources)
+    except ValidationError as e:
+        raise InvalidTargetError from e
     return resources
 
 
@@ -28,6 +31,11 @@ def validate_resources(resources: list[str]) -> None:
             raise ValidationError("Resource must be an absolute URI.")
         if parsed.fragment:
             raise ValidationError("Resource must not include a fragment component.")
+        # RFC 8707 discourages queries in resource indicators:
+        # https://www.rfc-editor.org/rfc/rfc8707.html#section-2
+        # "It SHOULD NOT include a query component"
+        if "?" in resource:
+            raise ValidationError("Resource must not include a query component.")
         if parsed.path:
             normalized_path = posixpath.normpath(parsed.path)
             if parsed.path.endswith("/") and not normalized_path.endswith("/"):
@@ -41,6 +49,9 @@ def validate_resources(resources: list[str]) -> None:
 
 
 def is_resources_subset(requested: list[str] | None, granted: list[str] | None) -> bool:
+    # Older grants can contain query restrictions we cannot enforce.
+    if granted and any("?" in uri for uri in granted):
+        return False
     if not granted or not requested:
         return True
     for resource in requested:

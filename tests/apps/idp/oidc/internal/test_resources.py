@@ -16,6 +16,8 @@ from allauth.idp.oidc.internal.resources import is_resources_subset, validate_re
         (["https://api.example.com/a"], ["https://api.example.com/a"], True),
         # Sub-path is allowed.
         (["https://api.example.com/a/b"], ["https://api.example.com/a"], True),
+        # Previously issued query-scoped grants cannot authorize a path.
+        (["https://api.example.com/a"], ["https://api.example.com/a?t=1"], False),
         # Different path is not allowed.
         (["https://api.example.com/b"], ["https://api.example.com/a"], False),
         # Prefix match must respect path boundaries — /ninja does not grant /ninja-admin.
@@ -62,6 +64,9 @@ def test_validate_resources(resource):
         "api.example.com/a",
         # Missing netloc — not absolute.
         "/a/b/c",
+        # Query components are not supported.
+        "https://api.example.com/a?tenant=a",
+        "https://api.example.com/a?",
         # Fragment not allowed.
         "https://api.example.com/a#frag",
         # Directory traversal.

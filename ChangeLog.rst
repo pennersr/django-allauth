@@ -8,6 +8,16 @@
     https://allauth.org/sponsors/. Your support helps keep this project thriving!
 
 
+Fixes
+-----
+
+- IdP: `RFC 8707, Section 2
+  <https://www.rfc-editor.org/rfc/rfc8707.html#section-2>`_ states that a
+  resource indicator "SHOULD NOT include a query component". Following this
+  recommendation, we now reject resource indicators containing a query
+  component.
+
+
 Security notice
 ---------------
 

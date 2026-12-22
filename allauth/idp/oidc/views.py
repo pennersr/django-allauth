@@ -61,7 +61,7 @@ from allauth.idp.oidc.internal.oauthlib.utils import (
     respond_html_error,
     respond_json_error,
 )
-from allauth.idp.oidc.internal.resources import get_resources
+from allauth.idp.oidc.internal.resources import InvalidTargetError, get_resources
 from allauth.idp.oidc.internal.scope import get_supported_scopes
 from allauth.idp.oidc.models import Client, Token
 from allauth.utils import build_absolute_uri
@@ -178,7 +178,7 @@ class AuthorizationView(FormView):
                 return convert_response(*oresponse)
 
         # Errors that should be shown to the user on the provider website
-        except (errors.FatalClientError, ValidationError) as e:
+        except (errors.FatalClientError, ValidationError, InvalidTargetError) as e:
             return respond_html_error(request, error=e)
         except errors.OAuth2Error as e:
             return _ClientHttpResponseRedirect(e.in_uri(e.redirect_uri))

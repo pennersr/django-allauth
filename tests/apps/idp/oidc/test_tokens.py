@@ -340,6 +340,8 @@ def test_revoke_refresh_token_with_wrong_type_hint(
             True,
         ),
         (["https://api.example.com/a"], ["https://api.example.com/b"], False),
+        (["https://api.example.com/a"], ["https://api.example.com/a?tenant=b"], False),
+        (["https://api.example.com/a?tenant=a"], [], False),
     ],
 )
 def test_refresh_resource_vs_subresource(

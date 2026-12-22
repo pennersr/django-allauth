@@ -42,6 +42,7 @@ def test_resource_user_inactive(db, client, access_token_factory, user, oidc_cli
         ([], True),
         (["https://some.other/resource"], False),
         (["http://testserver/idp/ninja/resource"], True),
+        (["http://testserver/idp/ninja/resource?tenant=b"], False),
         (["http://testserver/idp/ninja/resource/sub"], False),
         (["http://testserver/idp/ninja"], True),
         (["http://testserver/idp/ninja/other-resource"], False),
@@ -63,7 +64,11 @@ def test_resources_granted(
         scopes=["view-resource"],
         resources=resources,
     )
-    resp = client.get("/idp/ninja/resource", HTTP_AUTHORIZATION=f"bearer {token}")
+    resp = client.get(
+        "/idp/ninja/resource",
+        data={"tenant": "a"},
+        HTTP_AUTHORIZATION=f"bearer {token}",
+    )
     if success:
         assert resp.status_code == HTTPStatus.OK
     else:

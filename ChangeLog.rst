@@ -1,4 +1,4 @@
-65.23.3 (2026-12-22)
+65.23.4 (unreleased)
 ********************
 
 .. note::
@@ -7,6 +7,15 @@
     Please consider supporting its continued development by becoming a sponsor at
     https://allauth.org/sponsors/. Your support helps keep this project thriving!
 
+
+Fixes
+-----
+
+- ...
+
+
+65.23.3 (2026-12-22)
+********************
 
 Fixes
 -----

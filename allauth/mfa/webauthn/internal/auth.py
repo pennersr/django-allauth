@@ -66,7 +66,7 @@ def get_server() -> Fido2Server:
 def parse_registration_response(response: Any) -> RegistrationResponse:
     try:
         return RegistrationResponse.from_dict(response)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, LookupError, AttributeError):
         raise get_adapter().validation_error("incorrect_code")
 
 
@@ -137,7 +137,7 @@ def get_authenticator_by_credential_id(
 def parse_authentication_response(response: Any) -> AuthenticationResponse:
     try:
         return AuthenticationResponse.from_dict(response)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, LookupError, AttributeError):
         raise get_adapter().validation_error("incorrect_code")
 
 

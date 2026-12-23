@@ -5,6 +5,7 @@ from django.contrib.auth import get_user_model
 
 import pytest
 from fido2.utils import websafe_encode
+from fido2.webauthn import AttestationObject, AuthenticatorData, CollectedClientData
 
 from allauth.account import app_settings
 from allauth.headless.constants import Flow
@@ -199,6 +200,90 @@ def test_reauthentication_method_disabled(
     assert resp.status_code == HTTPStatus.FORBIDDEN
     assert resp["content-type"] == "application/json"
     assert resp.json()["status"] == HTTPStatus.FORBIDDEN
+
+
+@pytest.mark.parametrize("invalid_field", ["rawId", "clientExtensionResults"])
+@pytest.mark.parametrize(
+    "endpoint", ["login_webauthn", "authenticate_webauthn", "reauthenticate_webauthn"]
+)
+def test_invalid_webauthn_authentication(
+    client, headless_reverse, passkey, user_password, endpoint, invalid_field
+):
+    if endpoint == "authenticate_webauthn":
+        resp = client.post(
+            headless_reverse("headless:account:login"),
+            data={"username": passkey.user.username, "password": user_password},
+            content_type="application/json",
+        )
+        assert resp.status_code == HTTPStatus.UNAUTHORIZED
+    elif endpoint == "reauthenticate_webauthn":
+        client.force_login(passkey.user)
+
+    credential = {
+        "id": "YWE",
+        "rawId": "YWE",
+        "response": {
+            "clientDataJSON": websafe_encode(
+                CollectedClientData.create(
+                    "webauthn.get", b"challenge", "https://example.com"
+                )
+            ),
+            "authenticatorData": websafe_encode(
+                AuthenticatorData.create(bytes(32), 0, 0)
+            ),
+            "signature": "YWE",
+        },
+    }
+    if invalid_field == "rawId":
+        del credential["rawId"]
+    else:
+        credential["clientExtensionResults"] = "text"
+    resp = client.post(
+        headless_reverse(f"headless:mfa:{endpoint}"),
+        data={"credential": credential},
+        content_type="application/json",
+    )
+    assert resp.status_code == HTTPStatus.BAD_REQUEST
+    assert resp.json()["errors"][0]["code"] == "incorrect_code"
+
+
+@pytest.mark.parametrize(
+    "invalid_field", ["rawId", "clientExtensionResults", "attestationObject"]
+)
+def test_invalid_webauthn_registration(
+    auth_client, headless_reverse, reauthentication_bypass, invalid_field
+):
+    credential = {
+        "id": "YWE",
+        "rawId": "YWE",
+        "response": {
+            "clientDataJSON": websafe_encode(
+                CollectedClientData.create(
+                    "webauthn.create", b"challenge", "https://example.com"
+                )
+            ),
+            "attestationObject": websafe_encode(
+                AttestationObject.create(
+                    "none", AuthenticatorData.create(bytes(32), 0, 0), {}
+                )
+            ),
+        },
+    }
+    if invalid_field == "rawId":
+        del credential["rawId"]
+    elif invalid_field == "clientExtensionResults":
+        credential["clientExtensionResults"] = "text"
+    else:
+        credential["response"]["attestationObject"] = ""
+    url = headless_reverse("headless:mfa:manage_webauthn")
+    with reauthentication_bypass():
+        assert auth_client.get(url).status_code == HTTPStatus.OK
+        resp = auth_client.post(
+            url, data={"credential": credential}, content_type="application/json"
+        )
+    assert resp.status_code == HTTPStatus.BAD_REQUEST
+    assert resp.json()["errors"][0]["code"] == "incorrect_code"
+    assert not Authenticator.objects.filter(type=Authenticator.Type.WEBAUTHN).exists()
 
 
 @pytest.mark.parametrize("credential", [0, False], ids=["zero", "false"])

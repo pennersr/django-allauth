@@ -12,6 +12,7 @@ from pytest_django.asserts import assertTemplateUsed
 
 from allauth.account import app_settings
 from allauth.account.authentication import get_authentication_records
+from allauth.core.internal import ratelimit
 from allauth.mfa.adapter import get_adapter
 from allauth.mfa.models import Authenticator
 from allauth.mfa.totp.internal.auth import SECRET_SESSION_KEY
@@ -267,6 +268,42 @@ def test_totp_login_rate_limit(
                 )
             ]
         }
+
+
+def test_successful_totp_preserves_failed_login_ip_limit(
+    settings,
+    enable_cache,
+    user_with_totp,
+    user_password,
+    client,
+    totp_validation_bypass,
+):
+    settings.ACCOUNT_RATE_LIMITS = {"login_failed": "2/m/ip,2/m/key"}
+    resp = client.post(
+        reverse("account_login"),
+        {"login": user_with_totp.username, "password": user_password},
+    )
+    assert resp["location"] == reverse("mfa_authenticate")
+    resp = client.post(reverse("mfa_authenticate"), {"code": "wrong"})
+    assert resp.context["form"].errors == {"code": ["Incorrect code."]}
+
+    def history(per):
+        key = ratelimit.get_cache_key(
+            resp.wsgi_request,
+            app="allauth.account",
+            action="login_failed",
+            rate=ratelimit.parse_rate(f"2/m/{per}"),
+            key=f"mfa-auth-user-{user_with_totp.pk}",
+        )
+        return cache.get(key, [])
+
+    failures = history("ip")
+    assert len(failures) == len(history("key")) == 1
+    with totp_validation_bypass():
+        resp = client.post(reverse("mfa_authenticate"), {"code": "123"})
+    assert resp["location"] == settings.LOGIN_REDIRECT_URL
+    assert history("ip") == failures
+    assert history("key") == []
 
 
 def test_cannot_deactivate_totp(auth_client, user_with_totp, user_password):

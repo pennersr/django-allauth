@@ -11,8 +11,8 @@
 Fixes
 -----
 
-- Account: A successful password reset also cleared the failed-login rate
-  limit for the caller's IP address.
+- Account and MFA: A successful password reset or MFA check cleared the
+  failed-login rate limit for the caller's IP address.
 
 - Headless: Unsupported HTTP methods could trigger password validation
   before the login endpoint rejected the request.

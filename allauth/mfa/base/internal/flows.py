@@ -10,7 +10,8 @@ from allauth.account.internal.flows.login import record_authentication
 from allauth.account.internal.flows.reauthentication import (
     raise_if_reauthentication_method_not_enabled,
 )
-from allauth.core import context, ratelimit
+from allauth.core import context
+from allauth.core.internal import ratelimit
 from allauth.mfa import signals
 from allauth.mfa.models import Authenticator
 
@@ -69,12 +70,20 @@ def check_rate_limit(
     user: AbstractBaseUser, error_key: str | None = None
 ) -> Callable[[], None]:
     key = f"mfa-auth-user-{str(user.pk)}"
-    if not ratelimit.consume(
-        context.request,
-        action="login_failed",
-        key=key,
-    ):
+    request = context.request
+    usage = ratelimit.consume(
+        request, app="allauth.account", action="login_failed", key=key
+    )
+    if not usage:
         raise get_account_adapter().validation_error(
             error_key or "too_many_login_attempts"
         )
-    return lambda: ratelimit.clear(context.request, action="login_failed", key=key)
+
+    def clear() -> None:
+        # Undo this successful attempt, preserving earlier failures for the IP.
+        usage.rollback()
+        ratelimit.clear(
+            request, app="allauth.account", action="login_failed", per="key", key=key
+        )
+
+    return clear

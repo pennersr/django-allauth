@@ -5,6 +5,7 @@ Regular Accounts
 
    introduction
    configuration
+   security
    usernames
    rate_limits
    views

@@ -4,6 +4,9 @@ Phone
 Installation
 ************
 
+If you accept both email addresses and phone numbers at signup, see
+:ref:`account-email-and-phone` before enabling both login methods.
+
 In addition to following the overall instructions, pay attention to the
 following in the ``settings.py`` of your project::
 

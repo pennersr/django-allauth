@@ -238,17 +238,8 @@ Email Verification
   Setting this to ``"mandatory"`` requires ``"email*"`` to be listed in
   ``ACCOUNT_SIGNUP_FIELDS``.
 
-  .. warning::
-
-     When email verification is not mandatory, someone can sign up using
-     an email address they do not own and connect their own social account.
-     If the owner of the email address later signs in using a login code or
-     social email authentication, both parties may have access to the same
-     account.
-
-     If your application relies on email ownership to establish a user's
-     identity, we strongly recommend setting ``ACCOUNT_EMAIL_VERIFICATION``
-     to ``"mandatory"``.
+  Before allowing logins with an unverified email address, review the
+  risk of :ref:`account pre-hijacking <account-pre-hijacking>`.
 
 ``ACCOUNT_EMAIL_VERIFICATION_BY_CODE_ENABLED`` (default: ``False``)
   Controls whether email verification is performed by means of following a link

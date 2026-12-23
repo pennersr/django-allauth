@@ -55,7 +55,7 @@ Security notice
   reauthentication attempts.
 
 - IdP: device codes confirmed before a password change or reset can no longer
-  be exchanged for tokens. Thanks to Rahil Sahu for reporting.
+  be exchanged for tokens.
 
 - Login by code: An attacker could sign up using someone else's email address,
   but mandatory verification prevented them from logging in. Once the real owner
@@ -173,7 +173,7 @@ Security notice
 
 - IdP: To mitigate SSRF risks, CIMD client metadata URLs are now restricted to
   hostnames listed in ``IDP_OIDC_CIMD_ALLOWED_HOSTS``. The allowlist is empty by
-  default. Thanks to @b23r0 for reporting.
+  default.
 
 
 Backwards incompatible changes
@@ -248,8 +248,7 @@ Security notice
 ---------------
 
 - Apple: Identity data from the unsigned callback payload is no longer trusted,
-  preventing forged verified email addresses and account takeover. Thanks to
-  Irregular (@Tomer-PL) for reporting.
+  preventing forged verified email addresses and account takeover.
 
 - MFA: The recovery code view now prevents HTTP caching of recovery codes.
 
@@ -327,12 +326,12 @@ Security notice
 
 - Headless: Reaching the phone verification attempt limit did not abort pending
   login/signup flows. Note that code expiry and SMS sending rate limits remained
-  in effect. Thanks to Wenhao Wu (@d3do-23) for reporting.
+  in effect. Thanks to Wenhao Wu for reporting.
 
 - MFA: Fixed an issue where authentication records from an *inactive* user's
   passwordless WebAuthn login could carry over to a subsequent login in the same
   browser session, causing MFA to be skipped for the subsequent user. Thanks to
-  Wenhao Wu (@d3do-23) for reporting.
+  Wenhao Wu for reporting.
 
 
 65.20.1 (2026-10-20)

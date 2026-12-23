@@ -11,7 +11,6 @@ from allauth.account.internal.flows import password_reset
 from allauth.account.internal.flows.code_verification import (
     AbstractCodeVerificationProcess,
 )
-from allauth.account.internal.flows.email_verification import verify_email_indirectly
 from allauth.account.internal.flows.signup import send_unknown_account_mail
 
 
@@ -56,8 +55,6 @@ class PasswordResetVerificationProcess(AbstractCodeVerificationProcess):
     def finish(self) -> HttpResponse | None:
         self.request.session.pop(PASSWORD_RESET_VERIFICATION_SESSION_KEY, None)
         assert self.user  # nosec
-        # Only verify the address once the old password has been replaced.
-        verify_email_indirectly(self.request, self.user, self.state["email"])
         return password_reset.finalize_password_reset(
             self.request, self.user, email=self.state["email"]
         )

@@ -25,6 +25,11 @@ Security notice
   before the password reset process was completed. The address is now verified
   only after the new password is saved.
 
+- Account: An attacker who signs up using someone else's email address
+  could still log in with their social account after the owner resets the
+  password. With mandatory email verification, a password reset now
+  disconnects social accounts linked to an unverified, incomplete signup.
+
 
 65.23.3 (2026-12-22)
 ********************

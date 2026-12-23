@@ -12,6 +12,7 @@ from django.utils.http import urlencode
 import pytest
 from pytest_django.asserts import assertRedirects, assertTemplateUsed
 
+from allauth import app_settings as allauth_settings
 from allauth.account import app_settings
 from allauth.account.forms import ResetPasswordForm, default_token_generator
 from allauth.account.models import EmailAddress
@@ -28,6 +29,72 @@ def password_reset_url():
         )
 
     return f
+
+
+@pytest.fixture(params=["link", "code"])
+def complete_password_reset(
+    request,
+    settings_impacting_urls,
+    client,
+    mailoutbox,
+    get_last_password_reset_code,
+    password_factory,
+):
+    by_code = request.param == "code"
+
+    def reset(user):
+        resp = client.post(reverse("account_reset_password"), {"email": user.email})
+        assert resp.status_code == HTTPStatus.FOUND
+        if by_code:
+            resp = client.post(
+                reverse("account_confirm_password_reset_code"),
+                {"code": get_last_password_reset_code(client, mailoutbox)},
+            )
+            assert resp["location"] == reverse("account_complete_password_reset")
+        else:
+            url = next(
+                line for line in mailoutbox[-1].body.splitlines() if "/key/" in line
+            )
+            resp = client.get(url)
+        assert resp.status_code == HTTPStatus.FOUND
+        password = password_factory()
+        resp = client.post(
+            resp["location"], {"password1": password, "password2": password}
+        )
+        assert resp.status_code == HTTPStatus.FOUND
+        user.refresh_from_db()
+        assert user.check_password(password)
+
+    with settings_impacting_urls(
+        ACCOUNT_EMAIL_VERIFICATION="mandatory",
+        ACCOUNT_LOGIN_METHODS={"email"},
+        ACCOUNT_PASSWORD_RESET_BY_CODE_ENABLED=by_code,
+    ):
+        yield reset
+
+
+@pytest.mark.skipif(
+    not allauth_settings.SOCIALACCOUNT_ENABLED, reason="No socialaccount"
+)
+@pytest.mark.parametrize(
+    "email_verified,logged_in_before", [(False, False), (True, False), (False, True)]
+)
+def test_password_reset_disconnects_unverified_signup_social_account(
+    user_factory, complete_password_reset, email_verified, logged_in_before, client
+):
+    from allauth.socialaccount.models import SocialAccount
+
+    user = user_factory(email_verified=email_verified, password="!")
+    account = SocialAccount.objects.create(
+        user=user, provider="unittest-server", uid="123"
+    )
+    if logged_in_before:
+        client.force_login(user)
+        client.logout()
+    complete_password_reset(user)
+    assert SocialAccount.objects.filter(pk=account.pk).exists() is (
+        email_verified or logged_in_before
+    )
 
 
 @pytest.mark.django_db

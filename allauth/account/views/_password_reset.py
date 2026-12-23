@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any
 
 from django.contrib import messages
+from django.db import transaction
 from django.http import (
     HttpRequest,
     HttpResponse,
@@ -170,6 +171,7 @@ class PasswordResetFromKeyView(
         kwargs["temp_key"] = self.key
         return kwargs
 
+    @transaction.atomic
     def form_valid(self, form) -> HttpResponse:
         form.save()
         resp = flows.password_reset.finalize_password_reset(
@@ -241,6 +243,7 @@ class CompletePasswordResetView(
         kwargs["user"] = self._process.user
         return kwargs
 
+    @transaction.atomic
     def form_valid(self, form):
         form.save()
         resp = self._process.finish()

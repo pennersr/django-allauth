@@ -141,6 +141,7 @@ def wipe_credentials(
     *,
     email: str | None = None,
     phone: str | None = None,
+    password_reset: bool = False,
 ) -> None:
     """
     Consider a scenario where an attacker signs up for an account using the
@@ -155,7 +156,8 @@ def wipe_credentials(
     social accounts. For login by code using an unverified email address or
     phone number, we only perform this cleanup on first login.
     """
-    if email:
+    # A reset link identifies the user but not the recipient.
+    if email or password_reset:
         mandatory = (
             app_settings.EMAIL_VERIFICATION
             == app_settings.EmailVerificationMethod.MANDATORY
@@ -169,9 +171,11 @@ def wipe_credentials(
         raise ValueError("Expected an email address or phone number")
 
     with transaction.atomic():
-        # Rotate even an unusable password to invalidate existing sessions.
-        user.set_unusable_password()
-        user.save(update_fields=["password"])
+        # A password reset has already replaced the old password.
+        if not password_reset:
+            # Rotate even an unusable password to invalidate existing sessions.
+            user.set_unusable_password()
+            user.save(update_fields=["password"])
         # Without mandatory verification, users may have legitimately connected
         # social accounts before verifying their email address or phone number.
         # An established account may also have an unverified secondary address.

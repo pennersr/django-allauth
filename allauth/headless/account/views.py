@@ -3,6 +3,7 @@ from __future__ import annotations
 from http import HTTPStatus
 from typing import Any
 
+from django.db import transaction
 from django.http import HttpRequest, HttpResponse, HttpResponseBase
 from django.utils.decorators import method_decorator
 
@@ -394,6 +395,7 @@ class ResetPasswordView(APIView):
             ret.update({"code": self.process.code, "user": self.process.user})
         return ret
 
+    @transaction.atomic
     def post(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
         user = self.input.user
         flows.password_reset.reset_password(user, self.input.cleaned_data["password"])

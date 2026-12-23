@@ -10,8 +10,15 @@ from django.urls import reverse
 from allauth.account import app_settings, signals
 from allauth.account.adapter import get_adapter
 from allauth.account.app_settings import LoginMethod
-from allauth.account.internal.flows.login import perform_login, record_authentication
+from allauth.account.internal.flows.email_verification import verify_email_indirectly
+from allauth.account.internal.flows.login import (
+    perform_login,
+    record_authentication,
+    should_wipe_credentials,
+    wipe_credentials,
+)
 from allauth.account.internal.flows.signup import send_unknown_account_mail
+from allauth.account.internal.userkit import did_user_login
 from allauth.account.models import EmailAddress, Login
 from allauth.core.internal.httpkit import get_frontend_url
 from allauth.utils import build_absolute_uri
@@ -40,6 +47,17 @@ def perform_password_reset_login(
 def finalize_password_reset(
     request: HttpRequest, user: AbstractBaseUser, email: str | None = None
 ) -> HttpResponse | None:
+    from allauth.account.utils import has_verified_email
+
+    if email is None:
+        # A reset link identifies only the user, so check for any verified email.
+        if not did_user_login(user) and not has_verified_email(user):
+            wipe_credentials(request, user, password_reset=True)
+    else:
+        # Check the code recipient before marking the address as verified.
+        if should_wipe_credentials(user, email=email, first_login_only=True):
+            wipe_credentials(request, user, email=email, password_reset=True)
+        verify_email_indirectly(request, user, email)
     adapter = get_adapter()
     if user:
         # User successfully reset the password, clear any

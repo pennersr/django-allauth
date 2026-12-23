@@ -133,9 +133,17 @@ def test_prevent_enumeration(db, client, mailoutbox):
     assert resp.status_code == HTTPStatus.OK
 
 
-def test_indirect_email_verification(
-    db, client, mailoutbox, user_factory, get_last_password_reset_code
+def test_email_verified_only_after_password_reset(
+    db,
+    client,
+    mailoutbox,
+    user_factory,
+    get_last_password_reset_code,
+    password_factory,
+    settings,
 ):
+    settings.ACCOUNT_EMAIL_VERIFICATION = "mandatory"
+    settings.ACCOUNT_LOGIN_METHODS = {"email"}
     user = user_factory(email_verified=False)
     address = EmailAddress.objects.get(user=user, email=user.email, verified=False)
     resp = client.post(reverse("account_reset_password"), {"email": address.email})
@@ -145,5 +153,17 @@ def test_indirect_email_verification(
         {"code": get_last_password_reset_code(client, mailoutbox)},
     )
     assert resp.status_code == HTTPStatus.FOUND
+    assert resp["location"] == reverse("account_complete_password_reset")
+    address.refresh_from_db()
+    assert not address.verified
+
+    password = password_factory()
+    resp = client.post(
+        reverse("account_complete_password_reset"),
+        {"password1": password, "password2": password},
+    )
+    assert resp.status_code == HTTPStatus.FOUND
+    user.refresh_from_db()
+    assert user.check_password(password)
     address.refresh_from_db()
     assert address.verified

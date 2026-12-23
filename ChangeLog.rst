@@ -18,6 +18,14 @@ Fixes
   before the login endpoint rejected the request.
 
 
+Security notice
+---------------
+
+- Account: Confirming a password reset code would verify the email address
+  before the password reset process was completed. The address is now verified
+  only after the new password is saved.
+
+
 65.23.3 (2026-12-22)
 ********************
 

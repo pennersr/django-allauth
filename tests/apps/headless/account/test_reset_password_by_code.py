@@ -185,29 +185,10 @@ def test_password_reset_flow(
     assert resp.status_code == HTTPStatus.CONFLICT
 
 
-def test_indirect_email_verification_on_get(
-    db, client, mailoutbox, get_last_password_reset_code, user_factory, headless_reverse
-):
-    user = user_factory(email_verified=False)
-    address = EmailAddress.objects.get(user=user, email=user.email, verified=False)
-    resp = client.post(
-        headless_reverse("headless:account:request_password_reset"),
-        data={
-            "email": address.email,
-        },
-        content_type="application/json",
-    )
-    assert resp.status_code == HTTPStatus.UNAUTHORIZED
-    resp = client.get(
-        headless_reverse("headless:account:reset_password"),
-        HTTP_X_PASSWORD_RESET_KEY=get_last_password_reset_code(client, mailoutbox),
-    )
-    assert resp.status_code == HTTPStatus.OK
-    address.refresh_from_db()
-    assert address.verified
-
-
-def test_indirect_email_verification_on_post(
+@pytest.mark.parametrize("confirm_by_get", [False, True])
+def test_email_verified_only_after_password_reset(
+    settings,
+    confirm_by_get,
     db,
     client,
     mailoutbox,
@@ -216,6 +197,8 @@ def test_indirect_email_verification_on_post(
     headless_reverse,
     password_factory,
 ):
+    settings.ACCOUNT_EMAIL_VERIFICATION = "mandatory"
+    settings.ACCOUNT_LOGIN_METHODS = {"email"}
     user = user_factory(email_verified=False)
     address = EmailAddress.objects.get(user=user, email=user.email, verified=False)
     resp = client.post(
@@ -226,14 +209,22 @@ def test_indirect_email_verification_on_post(
         content_type="application/json",
     )
     assert resp.status_code == HTTPStatus.UNAUTHORIZED
+    code = get_last_password_reset_code(client, mailoutbox)
+    url = headless_reverse("headless:account:reset_password")
+    if confirm_by_get:
+        resp = client.get(url, HTTP_X_PASSWORD_RESET_KEY=code)
+        assert resp.status_code == HTTPStatus.OK
+        address.refresh_from_db()
+        assert not address.verified
+
+    password = password_factory()
     resp = client.post(
-        headless_reverse("headless:account:reset_password"),
-        {
-            "key": get_last_password_reset_code(client, mailoutbox),
-            "password": password_factory(),
-        },
+        url,
+        {"key": code, "password": password},
         content_type="application/json",
     )
     assert resp.status_code == HTTPStatus.UNAUTHORIZED
+    user.refresh_from_db()
+    assert user.check_password(password)
     address.refresh_from_db()
     assert address.verified

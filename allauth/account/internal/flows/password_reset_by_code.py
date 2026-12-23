@@ -52,12 +52,12 @@ class PasswordResetVerificationProcess(AbstractCodeVerificationProcess):
         self.state["code_confirmed"] = True
         self.state["at"] = time.time()
         self.persist()
-        assert self.user  # nosec
-        verify_email_indirectly(self.request, self.user, self.state["email"])
 
     def finish(self) -> HttpResponse | None:
         self.request.session.pop(PASSWORD_RESET_VERIFICATION_SESSION_KEY, None)
         assert self.user  # nosec
+        # Only verify the address once the old password has been replaced.
+        verify_email_indirectly(self.request, self.user, self.state["email"])
         return password_reset.finalize_password_reset(
             self.request, self.user, email=self.state["email"]
         )

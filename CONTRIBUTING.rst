@@ -5,18 +5,36 @@ Contributing to django-allauth
 
 Thank you for considering contributing to django-allauth! This document outlines the process for contributing to the project and sets up your development environment.
 
+
 Code of Conduct
 ---------------
 
 In the interest of fostering an open and welcoming community, we as contributors and maintainers pledge to make participation in our project a harassment-free experience for everyone, regardless of age, body size, disability, ethnicity, gender identity and expression, level of experience, nationality, personal appearance, race, religion, or sexual identity and orientation.
 
+
+Reporting Security Issues
+-------------------------
+
+Please report security issues **only** to security@allauth.org.
+
+We welcome all security findings, including those discovered with the
+help of AI tools such as large language models (LLMs). We especially
+appreciate the time you take to verify a finding before reporting it.
+
+To prevent self-promotion from becoming the main incentive for reporting
+security issues, we generally do not include credits in the release notes
+for security reports, particularly those prepared with the help of LLMs.
+
+
 Getting Started
 ---------------
+
 
 Setting Up Your Development Environment
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 There are two primary ways to set up your development environment:
+
 
 Option 1: Standard Python Virtual Environment (Recommended for Beginners)
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
@@ -64,6 +82,7 @@ Option 1: Standard Python Virtual Environment (Recommended for Beginners)
       # Install development dependencies
       pip install -r requirements-dev.txt
 
+
 Option 2: Using devenv/Nix (Recommended for Advanced Users)
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
@@ -87,6 +106,7 @@ Running Tests
 -------------
 
 django-allauth uses a comprehensive test suite. You can run tests in several ways:
+
 
 Using pytest directly
 ~~~~~~~~~~~~~~~~~~~~~
@@ -117,6 +137,7 @@ You can try:
    pip install --no-binary :all: xmlsec
    # Ref: https://github.com/xmlsec/python-xmlsec/issues/320
 
+
 Using nox (recommended)
 ~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -133,6 +154,7 @@ Nox automates testing across different Python and Django versions:
    # Run tests for specific environment
    nox -x --session "test-3.11" --python 3.11 -- --ds=tests.projects.regular.settings tests/apps/account/test_login.py
 
+
 Run Code Quality Checks
 ~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -148,6 +170,7 @@ Run Code Quality Checks
    nox --session bandit
    nox --session djlint
 
+
 Building Documentation
 ----------------------
 
@@ -159,6 +182,7 @@ Documentation is built using Sphinx:
    nox --session docs
 
 The built documentation will be available in the ``docs/_build/html`` directory.
+
 
 Development Workflow
 --------------------
@@ -189,6 +213,7 @@ Development Workflow
 
 6. **Submit a pull request to the main repository**
 
+
 Pull Request Guidelines
 -----------------------
 
@@ -198,6 +223,7 @@ Pull Request Guidelines
 - Follow the project's code style
 - Keep pull requests focused on a single topic
 - Write clear, descriptive `semantic commit`_ messages
+
 
 Additional Resources
 --------------------

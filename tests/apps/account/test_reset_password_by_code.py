@@ -5,6 +5,7 @@ from django.urls import reverse
 
 import pytest
 
+from allauth import app_settings as allauth_settings
 from allauth.account.models import EmailAddress
 
 
@@ -167,3 +168,50 @@ def test_email_verified_only_after_password_reset(
     assert user.check_password(password)
     address.refresh_from_db()
     assert address.verified
+
+
+def test_reset_aborted_when_email_verification_fails(
+    client,
+    user_factory,
+    password_factory,
+    get_last_password_reset_code,
+    mailoutbox,
+    settings,
+):
+    settings.ACCOUNT_EMAIL_VERIFICATION = "mandatory"
+    settings.ACCOUNT_UNIQUE_EMAIL = True
+    settings.ACCOUNT_LOGIN_ON_PASSWORD_RESET = True
+    user = user_factory(email_verified=False)
+    old_password = user.password
+    if allauth_settings.SOCIALACCOUNT_ENABLED:
+        from allauth.socialaccount.models import SocialAccount
+
+        account = SocialAccount.objects.create(
+            user=user, provider="unittest-server", uid="123"
+        )
+    client.post(reverse("account_reset_password"), {"email": user.email})
+    resp = client.post(
+        reverse("account_confirm_password_reset_code"),
+        {"code": get_last_password_reset_code(client, mailoutbox)},
+    )
+    assert resp["location"] == reverse("account_complete_password_reset")
+
+    # Another account verified the address while this reset was pending.
+    EmailAddress.objects.create(user=user_factory(), email=user.email, verified=True)
+    password = password_factory()
+    with patch("allauth.account.signals.password_reset.send") as reset:
+        resp = client.post(
+            reverse("account_complete_password_reset"),
+            {"password1": password, "password2": password},
+        )
+        assert resp["location"] == reverse("account_reset_password")
+        reset.assert_not_called()
+    user.refresh_from_db()
+    assert user.password == old_password
+    assert not EmailAddress.objects.get(user=user).verified
+    if allauth_settings.SOCIALACCOUNT_ENABLED:
+        assert SocialAccount.objects.filter(pk=account.pk).exists()
+    assert "_auth_user_id" not in client.session
+    assert client.get(reverse("account_complete_password_reset"))[
+        "location"
+    ] == reverse("account_reset_password")

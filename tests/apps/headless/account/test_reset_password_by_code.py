@@ -228,3 +228,41 @@ def test_email_verified_only_after_password_reset(
     assert user.check_password(password)
     address.refresh_from_db()
     assert address.verified
+
+
+def test_reset_aborted_when_recipient_removed(
+    client,
+    user_factory,
+    password_factory,
+    get_last_password_reset_code,
+    headless_reverse,
+    mailoutbox,
+    settings,
+):
+    settings.ACCOUNT_EMAIL_VERIFICATION = "mandatory"
+    settings.ACCOUNT_LOGIN_ON_PASSWORD_RESET = True
+    user = user_factory(email_verified=False)
+    old_password = user.password
+    address = EmailAddress.objects.create(user=user, email="other@example.org")
+    resp = client.post(
+        headless_reverse("headless:account:request_password_reset"),
+        {"email": address.email},
+        content_type="application/json",
+    )
+    assert resp.status_code == HTTPStatus.UNAUTHORIZED
+    code = get_last_password_reset_code(client, mailoutbox)
+    url = headless_reverse("headless:account:reset_password")
+    assert client.get(url, HTTP_X_PASSWORD_RESET_KEY=code).status_code == HTTPStatus.OK
+    address.remove()
+    resp = client.post(
+        url,
+        {"key": code, "password": password_factory()},
+        content_type="application/json",
+    )
+    assert resp.status_code == HTTPStatus.CONFLICT
+    user.refresh_from_db()
+    assert user.password == old_password
+    assert (
+        client.get(url, HTTP_X_PASSWORD_RESET_KEY=code).status_code
+        == HTTPStatus.CONFLICT
+    )

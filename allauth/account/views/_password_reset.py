@@ -217,15 +217,18 @@ class CompletePasswordResetView(
             )
         )
         if not self._process:
-            get_adapter(request).add_message(
-                request, messages.ERROR, "account/messages/process_expired.txt"
-            )
-            return HttpResponseRedirect(
-                self.passthrough_next_url(reverse("account_reset_password"))
-            )
+            return self._reset_expired()
         if not self._process.state.get("code_confirmed"):
             return HttpResponseRedirect(reverse("account_confirm_password_reset_code"))
         return super().dispatch(request, **kwargs)
+
+    def _reset_expired(self) -> HttpResponseRedirect:
+        get_adapter(self.request).add_message(
+            self.request, messages.ERROR, "account/messages/process_expired.txt"
+        )
+        return HttpResponseRedirect(
+            self.passthrough_next_url(reverse("account_reset_password"))
+        )
 
     def get_form_class(self):
         return get_form_class(
@@ -243,10 +246,13 @@ class CompletePasswordResetView(
         kwargs["user"] = self._process.user
         return kwargs
 
-    @transaction.atomic
     def form_valid(self, form):
-        form.save()
-        resp = self._process.finish()
+        try:
+            with transaction.atomic():
+                form.save()
+                resp = self._process.finish()
+        except flows.password_reset.PasswordResetVerificationError:
+            return self._reset_expired()
         if resp:
             return resp
         return super().form_valid(form)

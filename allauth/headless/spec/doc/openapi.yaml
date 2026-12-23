@@ -585,7 +585,9 @@ paths:
           $ref: "#/components/responses/Authentication"
         "409":
           description: |
-            Conflict. There is no password reset (by code) flow pending.
+            Conflict. No password reset by code is pending, or the email address
+            that received the code can no longer be verified for this account.
+            The password was not changed. Request a new reset code.
           content:
             application/json:
               schema:

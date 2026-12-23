@@ -24,6 +24,10 @@ from allauth.core.internal.httpkit import get_frontend_url
 from allauth.utils import build_absolute_uri
 
 
+class PasswordResetVerificationError(Exception):
+    """The reset recipient can no longer be verified for this user."""
+
+
 def reset_password(user: AbstractBaseUser, password: str) -> None:
     get_adapter().set_password(user, password)
 
@@ -54,10 +58,12 @@ def finalize_password_reset(
         if not did_user_login(user) and not has_verified_email(user):
             wipe_credentials(request, user, password_reset=True)
     else:
-        # Check the code recipient before marking the address as verified.
-        if should_wipe_credentials(user, email=email, first_login_only=True):
+        # Decide before verification, but only disconnect accounts on success.
+        wipe = should_wipe_credentials(user, email=email, first_login_only=True)
+        if not verify_email_indirectly(request, user, email):
+            raise PasswordResetVerificationError
+        if wipe:
             wipe_credentials(request, user, email=email, password_reset=True)
-        verify_email_indirectly(request, user, email)
     adapter = get_adapter()
     if user:
         # User successfully reset the password, clear any

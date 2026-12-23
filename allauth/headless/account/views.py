@@ -395,15 +395,18 @@ class ResetPasswordView(APIView):
             ret.update({"code": self.process.code, "user": self.process.user})
         return ret
 
-    @transaction.atomic
     def post(self, request: HttpRequest, *args: Any, **kwargs: Any) -> HttpResponse:
         user = self.input.user
-        flows.password_reset.reset_password(user, self.input.cleaned_data["password"])
-        if self.process:
-            self.process.confirm_code()
-            self.process.finish()
-        else:
-            password_reset.finalize_password_reset(request, user)
+        try:
+            with transaction.atomic():
+                password_reset.reset_password(user, self.input.cleaned_data["password"])
+                if self.process:
+                    self.process.confirm_code()
+                    self.process.finish()
+                else:
+                    password_reset.finalize_password_reset(request, user)
+        except password_reset.PasswordResetVerificationError:
+            return ConflictResponse(request)
         return AuthenticationResponse(self.request)
 
 

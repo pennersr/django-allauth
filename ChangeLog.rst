@@ -39,6 +39,10 @@ Security notice
 - IdP: Authorization codes can no longer be exchanged for tokens after the
   user's account is deactivated.
 
+- IdP: With refresh token rotation enabled, concurrent requests could
+  exchange the same refresh token more than once. Only one request can now
+  succeed.
+
 
 65.23.3 (2026-12-22)
 ********************

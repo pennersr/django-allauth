@@ -386,11 +386,36 @@ def test_refresh_resource_vs_subresource(
         assert set(access_token.get_resources()) == set(token_resources)
     else:
         assert resp.status_code == HTTPStatus.BAD_REQUEST
-        data = resp.json()
-        assert data == {
+        assert resp.json() == {
             "error": "invalid_target",
             "error_description": "The requested resource is invalid, missing, unknown, or malformed.",
         }
+        assert Token.objects.filter(pk=rt_instance.pk).exists()
+        if token_resources:
+            # Retry without the rejected resource using the same refresh token.
+            del data["resource"]
+            retry = client.post(reverse("idp:oidc:token"), data)
+            assert retry.status_code == HTTPStatus.OK
+
+
+def test_refresh_token_already_consumed(
+    client, oidc_client, oidc_client_secret, user, refresh_token_factory, monkeypatch
+):
+    value, instance = refresh_token_factory(user=user, client=oidc_client)
+    # Simulate a competing request having already deleted the row.
+    monkeypatch.setattr(Token, "delete", lambda token: (0, {}))
+    resp = client.post(
+        reverse("idp:oidc:token"),
+        {
+            "refresh_token": value,
+            "grant_type": "refresh_token",
+            "client_id": oidc_client.id,
+            "client_secret": oidc_client_secret,
+        },
+    )
+    assert resp.status_code == HTTPStatus.BAD_REQUEST
+    assert resp.json()["error"] == "invalid_grant"
+    assert list(Token.objects.filter(client=oidc_client)) == [instance]
 
 
 def _issue_tokens(client, oidc_client, oidc_client_secret, user, factory):

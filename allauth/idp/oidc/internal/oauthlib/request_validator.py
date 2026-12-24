@@ -5,9 +5,11 @@ import uuid
 from datetime import timedelta
 from typing import Any
 
+from django.db import transaction
 from django.utils import timezone
 
 from oauthlib.common import Request
+from oauthlib.oauth2.rfc6749.errors import InvalidGrantError
 from oauthlib.oauth2.rfc8628.grant_types import DeviceCodeGrant
 from oauthlib.openid import RequestValidator
 
@@ -274,6 +276,10 @@ class OAuthLibRequestValidator(RequestValidator):
             return False
         return redirect_uri == code_token.get_redirect_uri()
 
+    # We delete the old refresh token before validating the requested resources.
+    # TokenView catches InvalidTargetError and commits its transaction, so we
+    # need a savepoint here to undo the deletion if validation fails.
+    @transaction.atomic
     def save_bearer_token(self, token: dict, request: Request, *args, **kwargs) -> None:
         """
         https://datatracker.ietf.org/doc/html/rfc6749#section-6
@@ -363,7 +369,9 @@ class OAuthLibRequestValidator(RequestValidator):
             assert (
                 app_settings.ROTATE_REFRESH_TOKEN or refresh_token_hash != rt.hash
             )  # nosec[assert_used]
-            rt.delete()
+            deleted, _ = rt.delete()
+            if not deleted:
+                raise InvalidGrantError
             rt = None
         else:
             resources = ctx.granted_resources
@@ -384,8 +392,7 @@ class OAuthLibRequestValidator(RequestValidator):
             new_rt.set_resources(resources)
         if grant_id is not None:
             new_rt.set_grant_id(grant_id)
-        rt = new_rt
-        return rt
+        return new_rt
 
     def invalidate_authorization_code(
         self, client_id, code, request: Request, *args, **kwargs
@@ -588,9 +595,10 @@ class OAuthLibRequestValidator(RequestValidator):
     def validate_refresh_token(
         self, refresh_token, client, request: Request, *args, **kwargs
     ) -> bool:
-        token = Token.objects.filter(client=client).lookup(
-            Token.Type.REFRESH_TOKEN, refresh_token
-        )
+        tokens = Token.objects.filter(client=client)
+        if app_settings.ROTATE_REFRESH_TOKEN:
+            tokens = tokens.select_for_update()
+        token = tokens.lookup(Token.Type.REFRESH_TOKEN, refresh_token)
         if not token or not token.user or not token.is_valid():
             return False
         request.user = token.user

@@ -4,6 +4,7 @@ from typing import Any
 
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.sessions.backends.base import SessionBase
+from django.db import transaction
 from django.http import HttpRequest
 
 from allauth.core import context
@@ -96,6 +97,7 @@ class JWTTokenStrategy(AbstractTokenStrategy):
         """
         return {}
 
+    @transaction.atomic
     def refresh_token(self, refresh_token: str) -> tuple[str, str] | None:
         user_session_payload = internal.validate_refresh_token(refresh_token)
         if user_session_payload is None:

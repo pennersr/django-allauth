@@ -84,7 +84,10 @@ Available settings:
 
 ``HEADLESS_JWT_ROTATE_REFRESH_TOKEN`` (default: ``True``)
   When enabled, refreshing the access token results in a new refresh token
-  as well. The original refresh token is invalidated.
+  as well. The original refresh token is invalidated. Concurrent rotations
+  for the same user are serialized using ``select_for_update()``. This requires
+  a database with row locking and a session store shared by all workers that
+  returns up-to-date session data.
 
 
 Customization

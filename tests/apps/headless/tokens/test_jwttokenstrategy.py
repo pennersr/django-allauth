@@ -1,6 +1,7 @@
 from http import HTTPStatus
 
 from django.contrib.auth import HASH_SESSION_KEY
+from django.db.models import QuerySet
 from django.test.client import Client
 from django.urls import reverse, reverse_lazy
 
@@ -69,6 +70,38 @@ def _assert_bearer_resource(access_token, status_code):
     ):
         resp = Client(HTTP_AUTHORIZATION=f"Bearer {access_token}").get(url)
         assert resp.status_code == status_code
+
+
+def test_refresh_loads_session_after_lock(
+    headless_client,
+    client,
+    user,
+    obtain_tokens,
+    custom_jwt_token_strategy,
+    monkeypatch,
+):
+    if headless_client == "browser":
+        return
+    _, refresh_token = obtain_tokens(client)
+    payload = decode_token(refresh_token, "refresh")
+    session = get_token_session(payload)
+    exists = QuerySet.exists
+
+    def acquire_lock(queryset):
+        if queryset.model is type(user) and queryset.query.select_for_update:
+            # Simulate the previous holder saving its rotation just before
+            # this request acquires the lock.
+            session["headless_refresh_tokens"].pop(payload["jti"])
+            session.save()
+        return exists(queryset)
+
+    monkeypatch.setattr(QuerySet, "exists", acquire_lock)
+    resp = Client().post(
+        reverse("headless:app:tokens:refresh"),
+        data={"refresh_token": refresh_token},
+        content_type="application/json",
+    )
+    assert resp.status_code == HTTPStatus.BAD_REQUEST
 
 
 @pytest.mark.parametrize("rotate", [False, True])

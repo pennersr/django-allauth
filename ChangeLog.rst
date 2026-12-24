@@ -43,6 +43,10 @@ Security notice
   exchange the same refresh token more than once. Only one request can now
   succeed.
 
+- Headless: With rotation enabled, the JWT token strategy could accept the
+  same refresh token in concurrent requests. It now locks the user row
+  during rotation on databases that support row-level locking.
+
 
 65.23.3 (2026-12-22)
 ********************

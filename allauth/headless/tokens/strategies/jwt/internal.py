@@ -122,6 +122,12 @@ def validate_refresh_token(
     payload = decode_token(token, "refresh")
     if payload is None:
         return None
+    if app_settings.JWT_ROTATE_REFRESH_TOKEN:
+        # Session backends do not all support row locks. Serialize rotations
+        # on the user row before loading any session state.
+        users = get_user_model()._base_manager.select_for_update()
+        if not users.filter(pk=str_to_user_id(payload["sub"])).exists():
+            return None
     jti = payload["jti"]
     session = get_token_session(payload)
     if session is None:

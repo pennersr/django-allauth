@@ -7,6 +7,11 @@ import pytest
 from allauth import app_settings as allauth_settings
 
 
+def _get_password_reset_key(body):
+    url = next(word for word in body.split() if "/password/reset/" in word)
+    return url.rstrip("/").rsplit("/", 1)[-1]
+
+
 @pytest.mark.skipif(
     not allauth_settings.SOCIALACCOUNT_ENABLED, reason="No socialaccount"
 )
@@ -49,10 +54,7 @@ def test_password_reset_disconnects_unverified_signup_social_account(
             resp = client.get(url, HTTP_X_PASSWORD_RESET_KEY=key)
             assert resp.status_code == HTTPStatus.OK
         else:
-            link = next(
-                line for line in mailoutbox[-1].body.splitlines() if "/key/" in line
-            )
-            key = link.split("/")[-2]
+            key = _get_password_reset_key(mailoutbox[-1].body)
 
         resp = client.post(
             url, {"key": key, "password": "a"}, content_type="application/json"
@@ -86,10 +88,7 @@ def test_password_reset_flow(
     )
     assert resp.status_code == HTTPStatus.OK
     assert len(mailoutbox) == 1
-    body = mailoutbox[0].body
-    # Extract URL for `password_reset_from_key` view
-    url = body[body.find("/password/reset/") :].split()[0]
-    key = url.split("/")[-2]
+    key = _get_password_reset_key(mailoutbox[0].body)
     password = password_factory()
 
     # Too simple password

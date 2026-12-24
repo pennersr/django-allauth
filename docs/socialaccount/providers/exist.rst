@@ -1,6 +1,12 @@
 Exist
 -----
 
+.. warning::
+
+    Exist's API provides no separate user ID, so allauth must use the
+    username. If Exist reassigns it, the new owner could sign in to the
+    previous owner's linked local account.
+
 Register your OAuth2 app in apps page:
 
     https://exist.io/account/apps/

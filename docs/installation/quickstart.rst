@@ -52,7 +52,6 @@ the ``settings.py`` of your project::
         # Optional -- requires install using `django-allauth[socialaccount]`.
         'allauth.socialaccount',
         # ... include the providers you want to enable:
-        'allauth.socialaccount.providers.agave',
         'allauth.socialaccount.providers.amazon',
         'allauth.socialaccount.providers.amazon_cognito',
         'allauth.socialaccount.providers.apple',
@@ -101,7 +100,6 @@ the ``settings.py`` of your project::
         'allauth.socialaccount.providers.globus',
         'allauth.socialaccount.providers.google',
         'allauth.socialaccount.providers.gumroad',
-        'allauth.socialaccount.providers.hubic',
         'allauth.socialaccount.providers.instagram',
         'allauth.socialaccount.providers.jupyterhub',
         'allauth.socialaccount.providers.kakao',
@@ -130,7 +128,6 @@ the ``settings.py`` of your project::
         'allauth.socialaccount.providers.paypal',
         'allauth.socialaccount.providers.persona',
         'allauth.socialaccount.providers.pinterest',
-        'allauth.socialaccount.providers.pocket',
         "allauth.socialaccount.providers.questrade",
         'allauth.socialaccount.providers.quickbooks',
         'allauth.socialaccount.providers.recharge',

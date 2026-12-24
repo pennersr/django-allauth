@@ -3,7 +3,6 @@ from pathlib import Path
 
 INSTALLED_SOCIALACCOUNT_APPS: tuple[str, ...] = (
     "allauth.socialaccount",
-    "allauth.socialaccount.providers.agave",
     "allauth.socialaccount.providers.amazon",
     "allauth.socialaccount.providers.amazon_cognito",
     "allauth.socialaccount.providers.apple",
@@ -55,7 +54,6 @@ INSTALLED_SOCIALACCOUNT_APPS: tuple[str, ...] = (
     "allauth.socialaccount.providers.globus",
     "allauth.socialaccount.providers.google",
     "allauth.socialaccount.providers.gumroad",
-    "allauth.socialaccount.providers.hubic",
     "allauth.socialaccount.providers.hubspot",
     "allauth.socialaccount.providers.instagram",
     "allauth.socialaccount.providers.jupyterhub",
@@ -85,7 +83,6 @@ INSTALLED_SOCIALACCOUNT_APPS: tuple[str, ...] = (
     "allauth.socialaccount.providers.patreon",
     "allauth.socialaccount.providers.paypal",
     "allauth.socialaccount.providers.pinterest",
-    "allauth.socialaccount.providers.pocket",
     "allauth.socialaccount.providers.questrade",
     "allauth.socialaccount.providers.quickbooks",
     "allauth.socialaccount.providers.recharge",

@@ -194,7 +194,6 @@ INSTALLED_APPS = (
     "allauth.socialaccount.providers.openid",
     "allauth.socialaccount.providers.openid_connect",
     "allauth.socialaccount.providers.pinterest",
-    "allauth.socialaccount.providers.pocket",
     "allauth.socialaccount.providers.reddit",
     "allauth.socialaccount.providers.saml",
     "allauth.socialaccount.providers.shopify",

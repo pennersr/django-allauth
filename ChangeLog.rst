@@ -8,6 +8,12 @@
     https://allauth.org/sponsors/. Your support helps keep this project thriving!
 
 
+Noteworthy changes
+------------------
+
+- socialaccount: Removed the obsolete Agave, hubiC and Pocket providers.
+
+
 Fixes
 -----
 

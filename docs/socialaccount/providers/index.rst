@@ -44,7 +44,6 @@ Provider Specifics
 
    23andme
    500px
-   agave
    amazon_cognito
    amazon
    apple
@@ -56,6 +55,7 @@ Provider Specifics
    basecamp
    battlenet
    bitbucket
+   bitly
    box
    cern
    cilogon
@@ -117,7 +117,6 @@ Provider Specifics
    patreon
    paypal
    pinterest
-   pocket
    questrade
    quickbooks
    recharge

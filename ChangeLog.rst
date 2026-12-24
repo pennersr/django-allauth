@@ -30,6 +30,9 @@ Security notice
   password. With mandatory email verification, a password reset now
   disconnects social accounts linked to an unverified, incomplete signup.
 
+- IdP: Authorization codes can no longer be exchanged for tokens after the
+  user's account is deactivated.
+
 
 65.23.3 (2026-12-22)
 ********************

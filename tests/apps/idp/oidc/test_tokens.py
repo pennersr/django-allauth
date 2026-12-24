@@ -460,7 +460,9 @@ def test_tokens_rejected_after_password_change(
     assert resp.json() == {"error": "invalid_grant"}
 
 
-def test_authorization_code_rejected_after_password_change(
+@pytest.mark.parametrize("change", ["password_change", "deactivation"])
+def test_authorization_code_rejected_after_user_change(
+    change,
     db,
     client,
     oidc_client,
@@ -470,7 +472,10 @@ def test_authorization_code_rejected_after_password_change(
 ):
     code = uuid.uuid4().hex
     authorization_code_factory(oidc_client=oidc_client, user=user, code=code)
-    user.set_password(str(uuid.uuid4()))
+    if change == "deactivation":
+        user.is_active = False
+    else:
+        user.set_password(str(uuid.uuid4()))
     user.save()
     resp = client.post(
         reverse("idp:oidc:token"),

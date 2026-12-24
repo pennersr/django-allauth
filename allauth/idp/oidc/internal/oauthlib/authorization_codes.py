@@ -174,7 +174,7 @@ def validate(client_id: str, code: str, request: Request) -> bool:
     user = code_token.user
     if not user:
         return False
-    if not code_token.check_user_auth_hash():
+    if not code_token.is_valid():
         return False
     grant_id = code_token.get_grant_id()
     if grant_id is None:

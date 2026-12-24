@@ -23,6 +23,9 @@ Fixes
 - Headless: Unsupported HTTP methods could trigger password validation
   before the login endpoint rejected the request.
 
+- IdP and Headless (JWT): With refresh token rotation enabled, concurrent
+  requests could exchange the same refresh token more than once.
+
 
 Security notice
 ---------------
@@ -38,14 +41,6 @@ Security notice
 
 - IdP: Authorization codes can no longer be exchanged for tokens after the
   user's account is deactivated.
-
-- IdP: With refresh token rotation enabled, concurrent requests could
-  exchange the same refresh token more than once. Only one request can now
-  succeed.
-
-- Headless: With rotation enabled, the JWT token strategy could accept the
-  same refresh token in concurrent requests. It now locks the user row
-  during rotation on databases that support row-level locking.
 
 
 65.23.3 (2026-12-22)

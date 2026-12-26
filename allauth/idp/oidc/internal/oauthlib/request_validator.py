@@ -692,8 +692,9 @@ class OAuthLibRequestValidator(RequestValidator):
             client=request.client,
             type__in=[Token.Type.REFRESH_TOKEN, Token.Type.ACCESS_TOKEN],
         )
-        for token in tokens.iterator():
-            granted_scopes.update(token.get_scopes())
+        for token in tokens.select_related("user").iterator():
+            if token.is_valid():
+                granted_scopes.update(token.get_scopes())
         return set(request.scopes).issubset(granted_scopes)
 
     def validate_jwt_bearer_token(self, token, scopes, request: Request) -> bool:

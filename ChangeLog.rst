@@ -45,6 +45,9 @@ Security notice
 - Account and Headless: Changing or resetting a password now invalidates
   pending password resets by code, even after code confirmation.
 
+- IdP: Silent authorization (``prompt=none``) no longer counts tokens
+  invalidated by a password change or reset as proof of consent.
+
 
 65.23.3 (2026-12-22)
 ********************

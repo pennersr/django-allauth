@@ -148,6 +148,7 @@ def refresh_token_factory():
             scopes = ["openid", "profile"]
         rt.set_scopes(scopes)
         rt.set_grant_id(uuid.uuid4().hex)
+        rt.set_user_auth_hash()
         rt.save()
         return value, rt
 

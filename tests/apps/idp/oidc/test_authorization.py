@@ -969,6 +969,34 @@ def test_prompt_none(
         assert resp["location"].startswith("https://rp.client/callback?code=")
 
 
+@pytest.mark.parametrize("password_changed", [False, True])
+def test_prompt_none_with_refresh_token(
+    client, user, oidc_client, refresh_token_factory, password_factory, password_changed
+):
+    refresh_token_factory(user=user, client=oidc_client, scopes=["openid"])
+    if password_changed:
+        user.set_password(password_factory())
+        user.save()
+    client.force_login(user)
+
+    redirect_uri = oidc_client.get_redirect_uris()[0]
+    resp = client.get(
+        reverse("idp:oidc:authorization"),
+        {
+            "client_id": oidc_client.id,
+            "response_type": "code",
+            "scope": "openid",
+            "redirect_uri": redirect_uri,
+            "prompt": "none",
+        },
+    )
+    assert resp.status_code == HTTPStatus.FOUND
+    if password_changed:
+        assert resp["location"] == f"{redirect_uri}?error=consent_required"
+    else:
+        assert resp["location"].startswith(f"{redirect_uri}?code=")
+
+
 def test_prompt_none_requires_consent_for_client(
     auth_client,
     oidc_client,

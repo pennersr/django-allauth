@@ -686,16 +686,26 @@ class OAuthLibRequestValidator(RequestValidator):
         return False
 
     def validate_silent_authorization(self, request: Request) -> bool:
-        granted_scopes = set()
+        scopes = set(request.scopes)
+        emails: set[str | None] = set()
         tokens = Token.objects.valid().filter(
             user=context.request.user,
             client=request.client,
             type__in=[Token.Type.REFRESH_TOKEN, Token.Type.ACCESS_TOKEN],
         )
         for token in tokens.select_related("user").iterator():
-            if token.is_valid():
-                granted_scopes.update(token.get_scopes())
-        return set(request.scopes).issubset(granted_scopes)
+            if not scopes.issubset(token.get_scopes()) or not token.is_valid():
+                continue
+            if "email" not in scopes:
+                return True
+            emails.add(token.get_scope_email())
+            if len(emails) > 1:
+                # Matching grants disagree on which address to share.
+                return False
+        if not emails:
+            return False
+        get_validator_context().email = emails.pop()
+        return True
 
     def validate_jwt_bearer_token(self, token, scopes, request: Request) -> bool:
         payload = decode_jwt_token(token, verify_iss=True, verify_exp=True)

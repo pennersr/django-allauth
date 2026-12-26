@@ -969,11 +969,29 @@ def test_prompt_none(
         assert resp["location"].startswith("https://rp.client/callback?code=")
 
 
-@pytest.mark.parametrize("password_changed", [False, True])
+@pytest.mark.parametrize(
+    "password_changed,choose_secondary_email",
+    [(False, False), (True, False), (False, True)],
+)
 def test_prompt_none_with_refresh_token(
-    client, user, oidc_client, refresh_token_factory, password_factory, password_changed
+    client,
+    user,
+    oidc_client,
+    oidc_client_secret,
+    refresh_token_factory,
+    password_factory,
+    email_factory,
+    password_changed,
+    choose_secondary_email,
 ):
-    refresh_token_factory(user=user, client=oidc_client, scopes=["openid"])
+    scopes = ["openid", "email"]
+    _, token = refresh_token_factory(user=user, client=oidc_client, scopes=scopes)
+    expected_email = user.email
+    if choose_secondary_email:
+        expected_email = email_factory()
+        EmailAddress.objects.create(user=user, email=expected_email, verified=True)
+        token.set_scope_email(expected_email)
+        token.save()
     if password_changed:
         user.set_password(password_factory())
         user.save()
@@ -985,7 +1003,7 @@ def test_prompt_none_with_refresh_token(
         {
             "client_id": oidc_client.id,
             "response_type": "code",
-            "scope": "openid",
+            "scope": " ".join(scopes),
             "redirect_uri": redirect_uri,
             "prompt": "none",
         },
@@ -993,8 +1011,70 @@ def test_prompt_none_with_refresh_token(
     assert resp.status_code == HTTPStatus.FOUND
     if password_changed:
         assert resp["location"] == f"{redirect_uri}?error=consent_required"
-    else:
-        assert resp["location"].startswith(f"{redirect_uri}?code=")
+        return
+
+    assert resp["location"].startswith(f"{redirect_uri}?code=")
+    code = parse_qs(urlparse(resp["location"]).query)["code"][0]
+    resp = client.post(
+        reverse("idp:oidc:token"),
+        {
+            "code": code,
+            "grant_type": "authorization_code",
+            "client_id": oidc_client.id,
+            "client_secret": oidc_client_secret,
+            "redirect_uri": redirect_uri,
+        },
+    )
+    assert resp.status_code == HTTPStatus.OK
+    data = resp.json()
+    claims = jwt.decode(data["id_token"], options={"verify_signature": False})
+    resp = client.get(
+        reverse("idp:oidc:userinfo"),
+        HTTP_AUTHORIZATION=f"Bearer {data['access_token']}",
+    )
+    assert resp.status_code == HTTPStatus.OK
+    assert (claims["email"], resp.json()["email"]) == (expected_email, expected_email)
+
+
+@pytest.mark.parametrize(
+    "first_scopes,second_scopes",
+    [
+        (["openid", "profile"], ["openid", "email"]),
+        (["openid", "email", "profile"], ["openid", "email", "profile"]),
+    ],
+    ids=["split-scopes", "conflicting-emails"],
+)
+def test_prompt_none_requires_unambiguous_consent(
+    auth_client,
+    user,
+    oidc_client,
+    refresh_token_factory,
+    email_factory,
+    first_scopes,
+    second_scopes,
+):
+    refresh_token_factory(user=user, client=oidc_client, scopes=first_scopes)
+    _, token = refresh_token_factory(
+        user=user, client=oidc_client, scopes=second_scopes
+    )
+    email = email_factory()
+    EmailAddress.objects.create(user=user, email=email, verified=True)
+    token.set_scope_email(email)
+    token.save()
+
+    redirect_uri = oidc_client.get_redirect_uris()[0]
+    resp = auth_client.get(
+        reverse("idp:oidc:authorization"),
+        {
+            "client_id": oidc_client.id,
+            "response_type": "code",
+            "scope": "openid email profile",
+            "redirect_uri": redirect_uri,
+            "prompt": "none",
+        },
+    )
+    assert resp.status_code == HTTPStatus.FOUND
+    assert resp["location"] == f"{redirect_uri}?error=consent_required"
 
 
 def test_prompt_none_requires_consent_for_client(

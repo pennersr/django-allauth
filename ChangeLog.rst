@@ -46,7 +46,9 @@ Security notice
   pending password resets by code, even after code confirmation.
 
 - IdP: Silent authorization (``prompt=none``) no longer counts tokens
-  invalidated by a password change or reset as proof of consent.
+  invalidated by a password change or reset as proof of consent. Previously,
+  it could also disclose the user's primary email address when they had
+  chosen to share a secondary address.
 
 
 65.23.3 (2026-12-22)

@@ -9,7 +9,12 @@ from typing import Any
 from django.contrib.auth import get_user_model
 from django.contrib.auth.base_user import AbstractBaseUser
 
-from allauth.account.internal.userkit import str_to_user_id, user_id_to_str
+from allauth.account.internal.userkit import (
+    get_user_auth_hash,
+    matches_user_auth_hash,
+    str_to_user_id,
+    user_id_to_str,
+)
 from allauth.core.exceptions import ImmediateHttpResponse, RateLimited
 
 
@@ -60,6 +65,9 @@ class AbstractCodeVerificationProcess(abc.ABC):
             state["phone"] = phone
         if user:
             state["user_id"] = user_id_to_str(user)
+            auth_hash = get_user_auth_hash(user)
+            if auth_hash is not None:
+                state["user_auth_hash"] = auth_hash
         return state
 
     def record_invalid_attempt(self) -> bool:
@@ -77,9 +85,16 @@ class AbstractCodeVerificationProcess(abc.ABC):
         return self
 
     def is_valid(self) -> bool:
-        if self.state.get("user_id") is not None and not self.user:
-            # The user the code was sent for has been deleted since.
-            return False
+        if self.state.get("user_id") is not None:
+            user = self.user
+            if not user:
+                # The user the code was sent for has been deleted since.
+                return False
+            user_auth_hash = self.state.get("user_auth_hash")
+            if user_auth_hash is not None and not matches_user_auth_hash(
+                user, user_auth_hash
+            ):
+                return False
         return time.time() - self.state["at"] <= self.timeout
 
     @contextmanager

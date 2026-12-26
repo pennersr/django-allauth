@@ -215,3 +215,50 @@ def test_reset_aborted_when_email_verification_fails(
     assert client.get(reverse("account_complete_password_reset"))[
         "location"
     ] == reverse("account_reset_password")
+
+
+@pytest.mark.parametrize("confirm_before_change", [False, True])
+def test_password_change_invalidates_reset_process(
+    user,
+    client,
+    mailoutbox,
+    get_last_password_reset_code,
+    password_factory,
+    confirm_before_change,
+):
+    changed_password = password_factory()
+    attacker_password = password_factory()
+
+    resp = client.post(reverse("account_reset_password"), {"email": user.email})
+    assert resp.status_code == HTTPStatus.FOUND
+    code = get_last_password_reset_code(client, mailoutbox)
+
+    if confirm_before_change:
+        resp = client.post(
+            reverse("account_confirm_password_reset_code"),
+            {"code": code},
+        )
+        assert resp.status_code == HTTPStatus.FOUND
+        assert resp["location"] == reverse("account_complete_password_reset")
+
+    user.set_password(changed_password)
+    user.save()
+
+    if confirm_before_change:
+        resp = client.post(
+            reverse("account_complete_password_reset"),
+            {"password1": attacker_password, "password2": attacker_password},
+        )
+        assert resp.status_code == HTTPStatus.FOUND
+        assert resp["location"] == reverse("account_reset_password")
+    else:
+        resp = client.post(
+            reverse("account_confirm_password_reset_code"),
+            {"code": code},
+        )
+        assert resp.status_code == HTTPStatus.FOUND
+        assert resp["location"] == reverse("account_login")
+
+    user.refresh_from_db()
+    assert user.check_password(changed_password)
+    assert not user.check_password(attacker_password)

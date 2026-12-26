@@ -266,3 +266,42 @@ def test_reset_aborted_when_recipient_removed(
         client.get(url, HTTP_X_PASSWORD_RESET_KEY=code).status_code
         == HTTPStatus.CONFLICT
     )
+
+
+def test_password_change_invalidates_reset_process(
+    client,
+    user,
+    mailoutbox,
+    password_factory,
+    headless_reverse,
+    get_last_password_reset_code,
+):
+    changed_password = password_factory()
+    attacker_password = password_factory()
+
+    resp = client.post(
+        headless_reverse("headless:account:request_password_reset"),
+        data={"email": user.email},
+        content_type="application/json",
+    )
+    assert resp.status_code == HTTPStatus.UNAUTHORIZED
+    code = get_last_password_reset_code(client, mailoutbox)
+
+    resp = client.get(
+        headless_reverse("headless:account:reset_password"),
+        HTTP_X_PASSWORD_RESET_KEY=code,
+    )
+    assert resp.status_code == HTTPStatus.OK
+
+    user.set_password(changed_password)
+    user.save()
+
+    resp = client.post(
+        headless_reverse("headless:account:reset_password"),
+        data={"key": code, "password": attacker_password},
+        content_type="application/json",
+    )
+    assert resp.status_code == HTTPStatus.CONFLICT
+    user.refresh_from_db()
+    assert user.check_password(changed_password)
+    assert not user.check_password(attacker_password)

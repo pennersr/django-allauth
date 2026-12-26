@@ -42,6 +42,9 @@ Security notice
 - IdP: Authorization codes can no longer be exchanged for tokens after the
   user's account is deactivated.
 
+- Account and Headless: Changing or resetting a password now invalidates
+  pending password resets by code, even after code confirmation.
+
 
 65.23.3 (2026-12-22)
 ********************
